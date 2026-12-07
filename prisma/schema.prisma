@@ -21,6 +21,22 @@ enum SocialType {
   AFTER_POSTING
 }
 
+enum SocialLinkPurpose {
+  ORIGINAL
+  ANNOUNCEMENT
+}
+
+enum PublicationScheduleState {
+  PENDING
+  READY
+  SENDING
+  DONE
+  SENT
+  SKIPPED
+  FAILED
+  UNCERTAIN
+}
+
 enum MediaType {
   IMAGE
   VIDEO
@@ -44,6 +60,19 @@ model Post {
   categories    Category[]   @relation("PostCategories")
   tags          Tag[]        @relation("PostTags")
   socialLinks   SocialLink[]
+  publicationSchedule PublicationSchedule?
+}
+
+model PublicationSchedule {
+  postId    String                   @id
+  post      Post                     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  runAt     DateTime
+  telegram  Boolean
+  state     PublicationScheduleState @default(PENDING)
+  error     String?
+  updatedAt DateTime                 @updatedAt
+
+  @@index([state, runAt])
 }
 
 model Category {
@@ -89,6 +118,8 @@ model SocialLink {
   id        String   @id @default(cuid())
   url       String
   error     String?
+  purpose   SocialLinkPurpose?
+  externalId String?
   postId    String
   socialId  String
   post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)

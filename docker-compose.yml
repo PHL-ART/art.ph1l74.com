@@ -50,7 +50,19 @@ services:
       - "traefik.http.middlewares.ph1l74-art-www-redirect.redirectregex.regex=^https://www\\.(.+)"
       - "traefik.http.middlewares.ph1l74-art-www-redirect.redirectregex.replacement=https://$$1"
       - "traefik.http.middlewares.ph1l74-art-www-redirect.redirectregex.permanent=true"
-
+  scheduler:
+    image: ghcr.io/phl-art/art.ph1l74.com:latest
+    profiles: [scheduler]
+    restart: unless-stopped
+    command: ["node", "scripts/run-scheduler.mjs"]
+    environment:
+      SCHEDULER_SECRET: ${SCHEDULER_SECRET:-}
+      SCHEDULER_ENDPOINT: http://ph1l74-art:3000/api/internal/publish-scheduled
+    depends_on:
+      ph1l74-art:
+        condition: service_healthy
+    networks:
+      - ph1l74-network
 
 networks:
   ph1l74-network:

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
@@ -19,6 +20,7 @@ import { registerMedia } from '@/features/media/actions/registerMedia'
 import { isSafeImageUrl } from '@/features/editor/lib/validateImageUrl'
 import { saveDraft } from '@/features/admin/actions/saveDraft'
 import { publishPost } from '@/features/admin/actions/publishPost'
+import { cancelScheduledPost, retryScheduledTelegram } from '@/features/admin/actions/managePublicationSchedule'
 import { updatePublished } from '@/features/admin/actions/updatePublished'
 import { createCategory } from '@/features/admin/actions/createCategory'
 import { createTag } from '@/features/admin/actions/createTag'
@@ -28,6 +30,8 @@ import { AdminSidebar } from '@/features/admin/ui/AdminSidebar'
 import { EditorToolbar } from './EditorToolbar'
 import { MetadataPanel } from './MetadataPanel'
 import { ImagePickerModal } from './ImagePickerModal'
+import type { PostSourceLink, SourcePlatform } from './SourceLinksEditor'
+import type { EditorPublicationSchedule } from './PublicationScheduleControls'
 
 interface PostData {
   id: string
@@ -39,12 +43,16 @@ interface PostData {
   coverImageKey: string | null
   categories: { id: string; name: string }[]
   tags: { id: string; name: string }[]
+  socialLinks: PostSourceLink[]
+  scheduledAt: string | null
+  publicationSchedule: EditorPublicationSchedule | null
 }
 
 interface Props {
   post: PostData
   allCategories: { id: string; name: string }[]
   allTags: { id: string; name: string }[]
+  sourcePlatforms: SourcePlatform[]
 }
 
 const CustomParagraph = Paragraph.extend({
@@ -233,7 +241,14 @@ function slugify(str: string): string {
     .trim()
 }
 
-export function PostEditor({ post, allCategories: initCategories, allTags: initTags }: Props) {
+function localDateTime(iso: string) {
+  const date = new Date(iso)
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+  return local.toISOString().slice(0, 16)
+}
+
+export function PostEditor({ post, allCategories: initCategories, allTags: initTags, sourcePlatforms }: Props) {
+  const router = useRouter()
   const isPublished = post.status === 'PUBLISHED'
 
   const [title, setTitle] = useState(post.title)
@@ -249,7 +264,23 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
   const [channelMap, setChannelMap] = useState<Record<string, boolean>>({})
   const [providers, setProviders] = useState<{ id: string; name: string; slug: string }[]>([])
   const [publishResults, setPublishResults] = useState<CrossPostResult[] | null>(null)
-  const [scheduledAt, setScheduledAt] = useState<string>('')
+  const [dateOverride, setDateOverride] = useState<string | null>(null)
+  const [telegramOverride, setTelegramOverride] = useState<boolean | null>(null)
+  const [timeZone, setTimeZone] = useState('')
+  const [scheduleBusy, setScheduleBusy] = useState(false)
+  const storedDate = timeZone && post.scheduledAt ? localDateTime(post.scheduledAt) : ''
+  const scheduledAt = dateOverride ?? storedDate
+  const scheduledTelegram = telegramOverride ?? post.publicationSchedule?.telegram ?? false
+
+  useEffect(() => setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Локальное время'), [])
+  useEffect(() => {
+    const state = post.publicationSchedule?.state
+    if (state !== 'PENDING' && state !== 'READY' && state !== 'SENDING') return
+    const timer = setInterval(() => {
+      if (state !== 'PENDING' || (post.scheduledAt && Date.parse(post.scheduledAt) <= Date.now())) router.refresh()
+    }, 20_000)
+    return () => clearInterval(timer)
+  }, [router, post.publicationSchedule?.state, post.scheduledAt])
 
   useEffect(() => {
     fetch('/api/admin/services?type=CROSS_POSTING')
@@ -293,7 +324,7 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
   })
 
   const doSave = useCallback(async () => {
-    if (!editor) return
+    if (!editor) return false
     setSaveStatus('saving')
     const body = tiptapJsonToBlocks(editor.getJSON() as unknown as TiptapDoc)
 
@@ -309,11 +340,11 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
         title, slug, body, isFeatured,
         categoryIds: selectedCategoryIds,
         tagIds: selectedTagIds,
-        scheduledAt: scheduledAt || undefined,
       })
     }
     setSaveStatus(result.success ? 'saved' : 'unsaved')
-  }, [editor, post.id, isPublished, title, slug, isFeatured, selectedCategoryIds, selectedTagIds, scheduledAt])
+    return result.success
+  }, [editor, post.id, isPublished, title, slug, isFeatured, selectedCategoryIds, selectedTagIds])
 
   const doSaveRef = useRef(doSave)
   useEffect(() => { doSaveRef.current = doSave }, [doSave])
@@ -328,12 +359,51 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
   async function handlePublish() {
     setPublishError(null)
     setPublishResults(null)
-    await doSave()
-    const result = await publishPost(post.id, channelMap, scheduledAt || undefined)
-    if (!result.success) {
-      setPublishError(result.error ?? 'Ошибка публикации')
-    } else {
-      setPublishResults(result.results ?? null)
+    try {
+      const date = scheduledAt ? new Date(scheduledAt) : null
+      if (date && (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now() || localDateTime(date.toISOString()) !== scheduledAt)) {
+        setPublishError('Укажи будущую дату и время публикации')
+        return
+      }
+      if (saveTimer.current) clearTimeout(saveTimer.current)
+      if (!await doSave()) {
+        setPublishError('Не удалось сохранить материал. Проверь изменения перед публикацией.')
+        return
+      }
+      const result = await publishPost(
+        post.id,
+        date ? { telegram: scheduledTelegram } : channelMap,
+        date?.toISOString(),
+      )
+      if (!result.success) {
+        setPublishError(result.error ?? 'Ошибка публикации')
+      } else {
+        setPublishResults(result.results ?? null)
+        setDateOverride(null)
+        setTelegramOverride(null)
+        router.refresh()
+      }
+    } catch {
+      setPublishError('Не удалось выполнить публикацию. Проверь состояние материала.')
+    }
+  }
+
+  async function changeSchedule(action: typeof cancelScheduledPost | typeof retryScheduledTelegram) {
+    setPublishError(null)
+    setScheduleBusy(true)
+    try {
+      const result = await action(post.id)
+      if (!result.success) {
+        setPublishError(result.error ?? 'Не удалось изменить расписание')
+        return
+      }
+      setDateOverride(null)
+      setTelegramOverride(null)
+      router.refresh()
+    } catch {
+      setPublishError('Не удалось изменить расписание')
+    } finally {
+      setScheduleBusy(false)
     }
   }
 
@@ -412,6 +482,9 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
 
         {/* Right sidebar */}
         <MetadataPanel
+          postId={post.id}
+          sourcePlatforms={sourcePlatforms}
+          socialLinks={post.socialLinks}
           status={post.status}
           title={title}
           slug={slug}
@@ -432,8 +505,17 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
           onCreateTag={handleCreateTag}
           onSave={doSave}
           onPublish={handlePublish}
-          onScheduledAtChange={setScheduledAt}
-          providers={providers}
+          onScheduledAtChange={setDateOverride}
+          timeZone={timeZone}
+          storedDate={storedDate}
+          publicationSchedule={post.publicationSchedule}
+          scheduleBusy={scheduleBusy}
+          onCancelSchedule={() => changeSchedule(cancelScheduledPost)}
+          onRetryTelegram={() => changeSchedule(retryScheduledTelegram)}
+          scheduledTelegram={scheduledTelegram}
+          telegramAvailable={providers.some(provider => provider.slug === 'telegram')}
+          onScheduledTelegramChange={setTelegramOverride}
+          providers={scheduledAt ? [] : providers}
           channelMap={channelMap}
           onChannelToggle={handleChannelToggle}
           publishResults={publishResults}

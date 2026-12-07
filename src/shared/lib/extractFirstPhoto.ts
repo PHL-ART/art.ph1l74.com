@@ -6,22 +6,27 @@ type AnyBlock = {
 }
 type PostBody = { blocks?: AnyBlock[] } | AnyBlock[]
 
-/** Returns the image key of the first photo block found in post body. Supports both old (photo/s3Key) and new (image/key) formats. */
-export function extractFirstPhotoKey(body: unknown): string | null {
-  if (!body || typeof body !== 'object') return null
+/** Reads images in editorial order from both saved post formats. */
+export function extractPhotoKeys(body: unknown, limit = Infinity): string[] {
+  if (!body || typeof body !== 'object' || limit <= 0) return []
   const raw = body as PostBody
-  const blocks: AnyBlock[] = Array.isArray(raw) ? raw : (raw.blocks ?? [])
+  const blocks = Array.isArray(raw) ? raw : raw.blocks
+  if (!Array.isArray(blocks)) return []
 
+  const keys: string[] = []
   for (const block of blocks) {
-    if (block.type === 'photo' || block.type === 'panorama' || block.type === 'image') {
-      const k = block.s3Key ?? block.key
-      if (k) return k
-    }
-    if (block.type === 'photoGrid') {
-      const first = block.photos?.[0]
-      const k = first?.s3Key ?? first?.key
-      if (k) return k
+    if (!block) continue
+    const candidates = block.type === 'photoGrid' && Array.isArray(block.photos) ? block.photos : [block]
+    if (!['photo', 'panorama', 'image', 'photoGrid'].includes(block.type)) continue
+    for (const photo of candidates) {
+      const key = photo?.s3Key ?? photo?.key
+      if (typeof key === 'string' && key) keys.push(key)
+      if (keys.length >= limit) return keys
     }
   }
-  return null
+  return keys
+}
+
+export function extractFirstPhotoKey(body: unknown): string | null {
+  return extractPhotoKeys(body, 1)[0] ?? null
 }

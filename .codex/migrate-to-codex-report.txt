@@ -1,0 +1,1 @@
+﻿Project scope: ph1l74.art. CLAUDE.md migrated to standalone AGENTS.md. The Windows symlink operation returned WinError 1314; the source is also Git-ignored. Reviewed MEMORY.md and project-phlart.md and merged verified context into AGENTS.md. No project skills, commands, subagents, hooks or MCP servers. Claude local permissions were left in the source.

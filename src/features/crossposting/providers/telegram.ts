@@ -2,10 +2,33 @@ import type { CrossPostProvider, CrossPostPayload, SocialConfig, CrossPostResult
 
 const API_BASE = 'https://api.telegram.org/bot'
 
+interface SentMessage {
+  message_id: number
+  chat?: { username?: string }
+}
+
+class TelegramRejection extends Error {}
+
+function sentResult(message: SentMessage | undefined, channelId: string): CrossPostResult {
+  if (!message?.message_id) {
+    return { slug: 'telegram', success: false, deliveryUncertain: true, error: 'Telegram не вернул ID сообщения' }
+  }
+  const username = message.chat?.username ?? (channelId.startsWith('@') ? channelId.slice(1) : '')
+  return {
+    slug: 'telegram',
+    success: true,
+    externalId: String(message.message_id),
+    ...(username && { externalUrl: `https://t.me/${username}/${message.message_id}` }),
+  }
+}
+
 function buildCaption(payload: CrossPostPayload): string {
+  const link = `\n\n${payload.postUrl}`
+  const title = Array.from(payload.title).slice(0, Math.max(0, 1024 - link.length)).join('')
   const hashtags = payload.tags.map(t => `#${t}`).join(' ')
-  const raw = `${payload.title}\n\n${payload.postUrl}\n\n${hashtags}`
-  return raw.slice(0, 1024)
+  const remaining = Math.max(0, 1024 - Array.from(title).length - link.length - 2)
+  const tags = Array.from(hashtags).slice(0, remaining).join('')
+  return `${title}${link}${tags ? `\n\n${tags}` : ''}`.trim()
 }
 
 async function apiCall(
@@ -17,13 +40,21 @@ async function apiCall(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(25_000),
   })
   const data = (await res.json()) as {
     ok: boolean
     result?: unknown
     description?: string
+    error_code?: number
   }
-  if (!data.ok) throw new Error(`Telegram ${method}: ${data.description ?? 'Unknown error'}`)
+  if (data.ok !== true) {
+    const code = data.error_code ?? res.status
+    if (data.ok === false && code >= 400 && code < 500) {
+      throw new TelegramRejection(`Telegram ${method}: ${data.description ?? code}`)
+    }
+    throw new Error('Telegram did not confirm delivery')
+  }
   return data.result
 }
 
@@ -33,12 +64,16 @@ export const telegramProvider: CrossPostProvider = {
     const { apiToken: token } = config
     const channelId = config.config.channelId
 
+    if (!token || !channelId) {
+      return { slug: 'telegram', success: false, deliveryUncertain: false, error: 'Настрой токен и канал Telegram' }
+    }
+
     try {
       const caption = buildCaption(payload)
 
       if (payload.imageUrls.length === 0) {
-        await apiCall(token, 'sendMessage', { chat_id: channelId, text: caption })
-        return { slug: 'telegram', success: true, externalUrl: '' }
+        const result = await apiCall(token, 'sendMessage', { chat_id: channelId, text: caption }) as SentMessage
+        return sentResult(result, channelId)
       }
 
       if (payload.imageUrls.length === 1) {
@@ -46,10 +81,8 @@ export const telegramProvider: CrossPostProvider = {
           chat_id: channelId,
           photo: payload.imageUrls[0],
           caption,
-        })) as { message_id: number }
-        const username = channelId.startsWith('@') ? channelId.slice(1) : ''
-        const externalUrl = username ? `https://t.me/${username}/${result.message_id}` : ''
-        return { slug: 'telegram', success: true, externalUrl }
+        })) as SentMessage
+        return sentResult(result, channelId)
       }
 
       // Multiple images: sendMediaGroup
@@ -61,13 +94,13 @@ export const telegramProvider: CrossPostProvider = {
       const results = (await apiCall(token, 'sendMediaGroup', {
         chat_id: channelId,
         media,
-      })) as Array<{ message_id: number }>
-      const firstId = results[0]?.message_id
-      const username = channelId.startsWith('@') ? channelId.slice(1) : ''
-      const externalUrl = username && firstId ? `https://t.me/${username}/${firstId}` : ''
-      return { slug: 'telegram', success: true, externalUrl }
+      })) as SentMessage[]
+      return sentResult(results[0], channelId)
     } catch (err) {
-      return { slug: 'telegram', success: false, error: (err as Error).message }
+      if (err instanceof TelegramRejection) {
+        return { slug: 'telegram', success: false, error: err.message, deliveryUncertain: false }
+      }
+      return { slug: 'telegram', success: false, error: 'Telegram не подтвердил доставку', deliveryUncertain: true }
     }
   },
 }
