@@ -10,7 +10,7 @@ const nextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: process.env.S3_ENDPOINT ?? 's3.firstvds.ru',
+        hostname: process.env.S3_ENDPOINT || 'firsts3.ru',
         pathname: '/**',
       },
     ],

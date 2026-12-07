@@ -1,5 +1,7 @@
 import { prisma } from '@/shared/lib/prisma'
 import { normalizePublicLink } from '@/shared/lib/publicLink'
+import { extractPhotoKeys } from '@/shared/lib/extractFirstPhoto'
+import { getPostUrl } from '@/shared/lib/getPostUrl'
 import { registry } from './registry'
 import type { CrossPostPayload, CrossPostResult } from './types'
 
@@ -26,6 +28,7 @@ export async function crossPostToChannels(
     select: {
       slug: true,
       title: true,
+      body: true,
       tags: { select: { slug: true } },
       socialLinks: {
         where: { socialId: { in: socials.map(social => social.id) } },
@@ -43,11 +46,20 @@ export async function crossPostToChannels(
     return socials.map(s => ({ slug: s.slug, success: false, error: 'Post not found' }))
   }
 
-  const s3Base = process.env.NEXT_PUBLIC_S3_BASE_URL ?? ''
+  const s3Base = process.env.NEXT_PUBLIC_S3_BASE_URL?.replace(/\/+$/, '')
+  const photoKeys = extractPhotoKeys(post.body, 10)
+  const imageUrls = (photoKeys.length ? photoKeys : post.mediaFiles.map(file => file.key))
+    .flatMap(key => {
+      const isExternal = /^[a-z][a-z\d+.-]*:|^\/\//i.test(key)
+      let source = key
+      if (!isExternal) source = s3Base ? `${s3Base}/${key}` : getPostUrl(key)
+      const url = normalizePublicLink(source)
+      return url ? [url] : []
+    })
   const payload: CrossPostPayload = {
     title: post.title,
     tags: post.tags.map(t => t.slug),
-    imageUrls: post.mediaFiles.map(f => `${s3Base}/${f.key}`),
+    imageUrls,
     postUrl: new URL(`/post/${encodeURIComponent(post.slug)}`, process.env.NEXT_PUBLIC_SITE_URL || 'https://art.ph1l74.com').href,
   }
 

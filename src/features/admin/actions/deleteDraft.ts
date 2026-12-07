@@ -10,11 +10,10 @@ export async function deleteDraft(postId: string): Promise<{ success: boolean; e
   if (!session) return { success: false, error: 'Unauthorized' }
 
   try {
-    const post = await prisma.post.findUnique({ where: { id: postId }, select: { status: true } })
-    if (!post || post.status === 'PUBLISHED') {
+    const deleted = await prisma.post.deleteMany({ where: { id: postId, status: { not: 'PUBLISHED' } } })
+    if (!deleted.count) {
       return { success: false, error: 'Cannot delete published post' }
     }
-    await prisma.post.delete({ where: { id: postId } })
     revalidatePath('/admin/dashboard')
     return { success: true }
   } catch (err) {

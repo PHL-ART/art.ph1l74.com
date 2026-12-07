@@ -16,6 +16,7 @@ export interface CrossPostResult {
   externalUrl?: string
   externalId?: string
   alreadyLinked?: boolean
+  deliveryUncertain?: boolean
   error?: string
 }
 

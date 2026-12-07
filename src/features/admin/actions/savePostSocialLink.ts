@@ -29,10 +29,19 @@ export async function savePostSocialLink(
     if (!post) return { success: false, error: 'Материал не найден' }
 
     if (normalized) {
-      await prisma.socialLink.upsert({
-        where: { postId_socialId: { postId, socialId } },
-        create: { postId, socialId, url: normalized, purpose },
-        update: { url: normalized, purpose, error: null, externalId: null },
+      await prisma.$transaction(async tx => {
+        const { social } = await tx.socialLink.upsert({
+          where: { postId_socialId: { postId, socialId } },
+          create: { postId, socialId, url: normalized, purpose },
+          update: { url: normalized, purpose, error: null, externalId: null },
+          select: { social: { select: { slug: true } } },
+        })
+        if (social.slug === 'telegram') {
+          await tx.publicationSchedule.updateMany({
+            where: { postId, telegram: true, state: { in: ['SENDING', 'FAILED', 'UNCERTAIN'] } },
+            data: { state: 'SKIPPED', error: null },
+          })
+        }
       })
     } else {
       await prisma.socialLink.deleteMany({ where: { postId, socialId } })

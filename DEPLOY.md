@@ -14,7 +14,7 @@ Or add a startup script to the container. The migration must run once per new de
 
 Run once before first deploy:
 ```bash
-export S3_ENDPOINT=s3.firstvds.ru
+export S3_ENDPOINT=firsts3.ru
 export S3_BUCKET=your-bucket
 export S3_REGION=default
 export S3_ACCESS_KEY=...

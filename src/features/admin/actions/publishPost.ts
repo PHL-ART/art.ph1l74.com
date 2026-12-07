@@ -2,10 +2,11 @@
 
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { prisma } from '@/shared/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { crossPostToChannels } from '@/features/crossposting/crossPostToChannels'
 import type { CrossPostResult } from '@/features/crossposting/types'
+import { parseScheduledAt, publishOnSite, schedulePublication } from '@/features/admin/scheduling/publicationSchedule'
+import { revalidatePublication } from '@/features/admin/scheduling/revalidatePublication'
 
 export async function publishPost(
   postId: string,
@@ -16,45 +17,30 @@ export async function publishPost(
   if (!session) return { success: false, error: 'Unauthorized' }
 
   try {
-    // Separate status check to avoid Prisma 7 P2025 bug with compound WHERE on update
-    const existing = await prisma.post.findFirst({
-      where: { id: postId, status: { not: 'PUBLISHED' } },
-      select: { id: true },
-    })
-    if (!existing) return { success: false, error: 'Post not found or already published' }
-
-    if (scheduledAt) {
-      await prisma.post.update({
-        where: { id: postId },
-        data: {
-          status: 'SCHEDULED',
-          scheduledAt: new Date(scheduledAt),
-        },
-      })
+    const now = new Date()
+    if (scheduledAt !== undefined) {
+      const date = parseScheduledAt(scheduledAt, now)
+      if (!date) return { success: false, error: 'Укажи будущую дату и время публикации' }
+      if (!await schedulePublication(postId, date, channels.telegram === true)) {
+        return { success: false, error: 'Материал уже опубликован или удалён' }
+      }
+      revalidatePath('/admin')
+      revalidatePath(`/admin/post/${postId}`)
       return { success: true }
     }
 
-    const post = await prisma.post.update({
-      where: { id: postId },
-      data: {
-        status: 'PUBLISHED',
-        publishedAt: new Date(),
-        scheduledAt: null,
-      },
-      select: {
-        slug: true,
-        categories: { select: { slug: true } },
-      },
+    const post = await publishOnSite(postId, now)
+    if (!post) return { success: false, error: 'Материал уже опубликован или удалён' }
+    revalidatePublication(post)
+    const results = await crossPostToChannels(postId, channels).catch(error => {
+      console.error('[publishPost] Cross-posting result unavailable', error)
+      return Object.keys(channels).filter(slug => channels[slug]).map(slug => ({
+        slug,
+        success: false,
+        error: 'Не удалось подтвердить результат отправки',
+      } satisfies CrossPostResult))
     })
-
-    revalidatePath('/')
-    revalidatePath(`/post/${post.slug}`)
-    for (const cat of post.categories) {
-      revalidatePath(`/${cat.slug}`)
-    }
-
-    const results = await crossPostToChannels(postId, channels)
-    if (results.some(result => result.externalUrl)) revalidatePath(`/post/${post.slug}`)
+    if (results.some(result => result.success)) revalidatePath(`/post/${post.slug}`)
     revalidatePath(`/admin/post/${postId}`)
 
     return { success: true, results }

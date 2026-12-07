@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ComboboxSelect, type ComboboxOption } from './ComboboxSelect'
 import type { CrossPostResult } from '@/features/crossposting/types'
 import { SourceLinksEditor, type PostSourceLink, type SourcePlatform } from './SourceLinksEditor'
+import { PublicationScheduleControls, type EditorPublicationSchedule } from './PublicationScheduleControls'
 
 interface MediaFile { id: string; key: string; filename: string; type: string }
 
@@ -22,6 +23,12 @@ interface Props {
   saveStatus: 'saved' | 'saving' | 'unsaved'
   publishError: string | null
   scheduledAt: string
+  storedDate: string
+  timeZone: string
+  publicationSchedule: EditorPublicationSchedule | null
+  scheduleBusy: boolean
+  scheduledTelegram: boolean
+  telegramAvailable: boolean
   onTitleChange: (v: string) => void
   onSlugChange: (v: string) => void
   onIsFeaturedChange: (v: boolean) => void
@@ -32,6 +39,9 @@ interface Props {
   onSave: () => void
   onPublish: () => void
   onScheduledAtChange: (v: string) => void
+  onScheduledTelegramChange: (enabled: boolean) => void
+  onCancelSchedule: () => void
+  onRetryTelegram: () => void
   providers: { id: string; name: string; slug: string }[]
   channelMap: Record<string, boolean>
   onChannelToggle: (slug: string, enabled: boolean) => void
@@ -69,6 +79,12 @@ export function MetadataPanel({
   saveStatus,
   publishError,
   scheduledAt,
+  storedDate,
+  timeZone,
+  publicationSchedule,
+  scheduleBusy,
+  scheduledTelegram,
+  telegramAvailable,
   onTitleChange,
   onSlugChange,
   onIsFeaturedChange,
@@ -79,6 +95,9 @@ export function MetadataPanel({
   onSave,
   onPublish,
   onScheduledAtChange,
+  onScheduledTelegramChange,
+  onCancelSchedule,
+  onRetryTelegram,
   providers,
   channelMap,
   onChannelToggle,
@@ -103,8 +122,11 @@ export function MetadataPanel({
 
   async function handlePublish() {
     setPublishing(true)
-    await onPublish()
-    setPublishing(false)
+    try {
+      await onPublish()
+    } finally {
+      setPublishing(false)
+    }
   }
 
   function handleDragStart(e: React.DragEvent, file: MediaFile) {
@@ -280,7 +302,7 @@ export function MetadataPanel({
         <SourceLinksEditor postId={postId} platforms={sourcePlatforms} links={socialLinks} />
 
         {/* Channels section */}
-        {providers.length > 0 && (
+        {!isPublished && providers.length > 0 && (
           <div style={{ marginBottom: 16 }}>
             <div
               className="font-nav font-bold text-[11px] tracking-[0.1em] uppercase"
@@ -306,10 +328,12 @@ export function MetadataPanel({
                     <span className="font-nav font-bold text-[12px] tracking-[0.04em]">
                       {provider.name}
                     </span>
-                    <div
+                    <button
+                      type="button"
                       onClick={() => onChannelToggle(provider.slug, !enabled)}
                       role="switch"
                       aria-checked={enabled}
+                      aria-label={provider.name}
                       style={{
                         cursor: 'pointer',
                         width: 34,
@@ -318,6 +342,8 @@ export function MetadataPanel({
                         background: enabled ? '#ff3b30' : 'rgba(255,255,255,0.14)',
                         position: 'relative',
                         flexShrink: 0,
+                        padding: 0,
+                        border: 0,
                       }}
                     >
                       <div
@@ -332,7 +358,7 @@ export function MetadataPanel({
                           transition: 'left 0.15s, right 0.15s',
                         }}
                       />
-                    </div>
+                    </button>
                   </div>
                 )
               })}
@@ -340,22 +366,20 @@ export function MetadataPanel({
           </div>
         )}
 
-        {/* Scheduled publishing — hidden for already-published posts */}
-        {!isPublished && (
-          <div>
-            <span className={LABEL} style={MUTED}>Публикация</span>
-            <input
-              type="datetime-local"
-              value={scheduledAt}
-              onChange={e => onScheduledAtChange(e.target.value)}
-              style={{ ...FIELD, fontSize: 12, colorScheme: 'dark' }}
-              className="font-body"
-            />
-            <p className="font-nav text-[9px]" style={{ color: 'rgba(255,255,255,0.35)', marginTop: 4 }}>
-              {scheduledAt ? 'Запланировано' : 'Опубликовать сразу'}
-            </p>
-          </div>
-        )}
+        <PublicationScheduleControls
+          status={status}
+          schedule={publicationSchedule}
+          storedDate={storedDate}
+          scheduledAt={scheduledAt}
+          timeZone={timeZone}
+          busy={scheduleBusy || publishing}
+          telegram={scheduledTelegram}
+          telegramAvailable={telegramAvailable}
+          onDateChange={onScheduledAtChange}
+          onTelegramChange={onScheduledTelegramChange}
+          onCancel={onCancelSchedule}
+          onRetry={onRetryTelegram}
+        />
 
       </div>
 
@@ -386,7 +410,7 @@ export function MetadataPanel({
         {/* For published posts: "Save"; for drafts: "Publish" / "Schedule" */}
         <button
           onClick={isPublished ? onSave : handlePublish}
-          disabled={publishing}
+          disabled={publishing || scheduleBusy || (!isPublished && !timeZone)}
           className="font-nav font-bold text-[11px] tracking-[0.06em] uppercase"
           style={{
             background: publishing ? 'rgba(255,59,48,0.5)' : '#ff3b30',
