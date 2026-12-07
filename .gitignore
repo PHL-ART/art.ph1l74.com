@@ -12,3 +12,6 @@ node_modules/
 .env.local
 CLAUDE.md
 /src/generated/prisma
+
+# Local source packages and media used by import tools
+/export/*/input/
