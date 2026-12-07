@@ -84,7 +84,7 @@ export function CrossPostingPanel({ post, providers, channels, onToggle, onPubli
                   <span>
                     {r.slug}
                     {r.success && r.externalUrl
-                      ? <a href={r.externalUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', marginLeft: 6 }}>{' '}— опубликовано</a>
+                      ? <a href={r.externalUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', marginLeft: 6 }}>{' '}— {r.alreadyLinked ? 'ссылка уже привязана' : 'опубликовано'}</a>
                       : r.success ? ' — опубликовано' : ` — ошибка: ${r.error}`}
                   </span>
                 </div>

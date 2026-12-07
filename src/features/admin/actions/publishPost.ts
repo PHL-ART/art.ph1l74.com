@@ -54,6 +54,8 @@ export async function publishPost(
     }
 
     const results = await crossPostToChannels(postId, channels)
+    if (results.some(result => result.externalUrl)) revalidatePath(`/post/${post.slug}`)
+    revalidatePath(`/admin/post/${postId}`)
 
     return { success: true, results }
   } catch (err) {

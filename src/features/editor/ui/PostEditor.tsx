@@ -28,6 +28,7 @@ import { AdminSidebar } from '@/features/admin/ui/AdminSidebar'
 import { EditorToolbar } from './EditorToolbar'
 import { MetadataPanel } from './MetadataPanel'
 import { ImagePickerModal } from './ImagePickerModal'
+import type { PostSourceLink, SourcePlatform } from './SourceLinksEditor'
 
 interface PostData {
   id: string
@@ -39,12 +40,14 @@ interface PostData {
   coverImageKey: string | null
   categories: { id: string; name: string }[]
   tags: { id: string; name: string }[]
+  socialLinks: PostSourceLink[]
 }
 
 interface Props {
   post: PostData
   allCategories: { id: string; name: string }[]
   allTags: { id: string; name: string }[]
+  sourcePlatforms: SourcePlatform[]
 }
 
 const CustomParagraph = Paragraph.extend({
@@ -233,7 +236,7 @@ function slugify(str: string): string {
     .trim()
 }
 
-export function PostEditor({ post, allCategories: initCategories, allTags: initTags }: Props) {
+export function PostEditor({ post, allCategories: initCategories, allTags: initTags, sourcePlatforms }: Props) {
   const isPublished = post.status === 'PUBLISHED'
 
   const [title, setTitle] = useState(post.title)
@@ -412,6 +415,9 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
 
         {/* Right sidebar */}
         <MetadataPanel
+          postId={post.id}
+          sourcePlatforms={sourcePlatforms}
+          socialLinks={post.socialLinks}
           status={post.status}
           title={title}
           slug={slug}

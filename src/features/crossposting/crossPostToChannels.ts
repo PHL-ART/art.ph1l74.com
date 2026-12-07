@@ -1,4 +1,5 @@
 import { prisma } from '@/shared/lib/prisma'
+import { normalizePublicLink } from '@/shared/lib/publicLink'
 import { registry } from './registry'
 import type { CrossPostPayload, CrossPostResult } from './types'
 
@@ -26,6 +27,10 @@ export async function crossPostToChannels(
       slug: true,
       title: true,
       tags: { select: { slug: true } },
+      socialLinks: {
+        where: { socialId: { in: socials.map(social => social.id) } },
+        select: { socialId: true, url: true },
+      },
       mediaFiles: {
         where: { type: 'IMAGE' },
         take: 10,
@@ -43,11 +48,17 @@ export async function crossPostToChannels(
     title: post.title,
     tags: post.tags.map(t => t.slug),
     imageUrls: post.mediaFiles.map(f => `${s3Base}/${f.key}`),
-    postUrl: `https://ph1l74.art/post/${post.slug}`,
+    postUrl: new URL(`/post/${encodeURIComponent(post.slug)}`, process.env.NEXT_PUBLIC_SITE_URL || 'https://art.ph1l74.com').href,
   }
 
   const settled = await Promise.allSettled(
     socials.map(social => {
+      const linked = post.socialLinks.find(link => link.socialId === social.id)
+      const externalUrl = linked && normalizePublicLink(linked.url)
+      if (externalUrl) {
+        return Promise.resolve<CrossPostResult>({ slug: social.slug, success: true, externalUrl, alreadyLinked: true })
+      }
+
       const provider = registry[social.slug]
       if (!provider) {
         return Promise.resolve<CrossPostResult>({
@@ -75,18 +86,32 @@ export async function crossPostToChannels(
 
   // Persist results to SocialLink (upsert to support re-publishing)
   await Promise.all(
-    results.map((result, i) =>
-      prisma.socialLink.upsert({
-        where: { postId_socialId: { postId, socialId: socials[i].id } },
-        update: { url: result.externalUrl ?? '', error: result.error ?? null },
+    results.map(async (result, i) => {
+      if (result.alreadyLinked) return
+      const url = result.success && result.externalUrl ? normalizePublicLink(result.externalUrl) : null
+      const externalId = result.success ? result.externalId : undefined
+      const error = result.error ?? null
+      const socialId = socials[i].id
+      await prisma.socialLink.upsert({
+        where: { postId_socialId: { postId, socialId } },
+        update: { error },
         create: {
           postId,
-          socialId: socials[i].id,
-          url: result.externalUrl ?? '',
-          error: result.error ?? null,
+          socialId,
+          url: url ?? '',
+          externalId,
+          purpose: url ? 'ANNOUNCEMENT' : null,
+          error,
         },
-      }),
-    ),
+      })
+      // The author may attach a URL while the provider request is in flight.
+      if (url || externalId) {
+        await prisma.socialLink.updateMany({
+          where: { postId, socialId, url: '' },
+          data: url ? { url, externalId: externalId ?? null, purpose: 'ANNOUNCEMENT' } : { externalId },
+        })
+      }
+    }),
   )
 
   return results

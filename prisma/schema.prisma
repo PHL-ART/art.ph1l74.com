@@ -21,6 +21,11 @@ enum SocialType {
   AFTER_POSTING
 }
 
+enum SocialLinkPurpose {
+  ORIGINAL
+  ANNOUNCEMENT
+}
+
 enum MediaType {
   IMAGE
   VIDEO
@@ -89,6 +94,8 @@ model SocialLink {
   id        String   @id @default(cuid())
   url       String
   error     String?
+  purpose   SocialLinkPurpose?
+  externalId String?
   postId    String
   socialId  String
   post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)

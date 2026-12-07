@@ -10,16 +10,18 @@ export default async function PostEditorPage({ params }: { params: { id: string 
   const session = await getServerSession(authOptions)
   if (!session) redirect('/admin/login')
 
-  const [post, allCategories, allTags] = await Promise.all([
+  const [post, allCategories, allTags, sourcePlatforms] = await Promise.all([
     prisma.post.findUnique({
       where: { id: params.id },
       include: {
         categories: { select: { id: true, name: true } },
         tags: { select: { id: true, name: true } },
+        socialLinks: { select: { socialId: true, url: true, purpose: true } },
       },
     }),
     prisma.category.findMany({ select: { id: true, name: true }, orderBy: { order: 'asc' } }),
     prisma.tag.findMany({ select: { id: true, name: true } }),
+    prisma.social.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
   ])
 
   if (!post) notFound()
@@ -36,9 +38,11 @@ export default async function PostEditorPage({ params }: { params: { id: string 
         coverImageKey: post.coverImageKey,
         categories: post.categories,
         tags: post.tags,
+        socialLinks: post.socialLinks,
       }}
       allCategories={allCategories}
       allTags={allTags}
+      sourcePlatforms={sourcePlatforms}
     />
   )
 }

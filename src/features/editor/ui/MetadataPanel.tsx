@@ -3,10 +3,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { ComboboxSelect, type ComboboxOption } from './ComboboxSelect'
 import type { CrossPostResult } from '@/features/crossposting/types'
+import { SourceLinksEditor, type PostSourceLink, type SourcePlatform } from './SourceLinksEditor'
 
 interface MediaFile { id: string; key: string; filename: string; type: string }
 
 interface Props {
+  postId: string
+  sourcePlatforms: SourcePlatform[]
+  socialLinks: PostSourceLink[]
   status: string
   title: string
   slug: string
@@ -51,6 +55,9 @@ const MUTED: React.CSSProperties = { color: 'rgba(255,255,255,0.5)', display: 'b
 const S3_BASE = process.env.NEXT_PUBLIC_S3_BASE_URL ?? ''
 
 export function MetadataPanel({
+  postId,
+  sourcePlatforms,
+  socialLinks,
   status,
   title,
   slug,
@@ -270,6 +277,8 @@ export function MetadataPanel({
           </div>
         )}
 
+        <SourceLinksEditor postId={postId} platforms={sourcePlatforms} links={socialLinks} />
+
         {/* Channels section */}
         {providers.length > 0 && (
           <div style={{ marginBottom: 16 }}>
@@ -420,7 +429,7 @@ export function MetadataPanel({
                       rel="noopener noreferrer"
                       style={{ color: 'inherit', marginLeft: 4 }}
                     >
-                      {' '}— опубликовано
+                      {' '}— {r.alreadyLinked ? 'ссылка уже привязана' : 'опубликовано'}
                     </a>
                   ) : r.success ? (
                     ' — опубликовано'

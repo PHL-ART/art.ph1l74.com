@@ -2,6 +2,22 @@ import type { CrossPostProvider, CrossPostPayload, SocialConfig, CrossPostResult
 
 const API_BASE = 'https://api.telegram.org/bot'
 
+interface SentMessage {
+  message_id: number
+  chat?: { username?: string }
+}
+
+function sentResult(message: SentMessage | undefined, channelId: string): CrossPostResult {
+  if (!message?.message_id) return { slug: 'telegram', success: true }
+  const username = message.chat?.username ?? (channelId.startsWith('@') ? channelId.slice(1) : '')
+  return {
+    slug: 'telegram',
+    success: true,
+    externalId: String(message.message_id),
+    ...(username && { externalUrl: `https://t.me/${username}/${message.message_id}` }),
+  }
+}
+
 function buildCaption(payload: CrossPostPayload): string {
   const hashtags = payload.tags.map(t => `#${t}`).join(' ')
   const raw = `${payload.title}\n\n${payload.postUrl}\n\n${hashtags}`
@@ -37,8 +53,8 @@ export const telegramProvider: CrossPostProvider = {
       const caption = buildCaption(payload)
 
       if (payload.imageUrls.length === 0) {
-        await apiCall(token, 'sendMessage', { chat_id: channelId, text: caption })
-        return { slug: 'telegram', success: true, externalUrl: '' }
+        const result = await apiCall(token, 'sendMessage', { chat_id: channelId, text: caption }) as SentMessage
+        return sentResult(result, channelId)
       }
 
       if (payload.imageUrls.length === 1) {
@@ -46,10 +62,8 @@ export const telegramProvider: CrossPostProvider = {
           chat_id: channelId,
           photo: payload.imageUrls[0],
           caption,
-        })) as { message_id: number }
-        const username = channelId.startsWith('@') ? channelId.slice(1) : ''
-        const externalUrl = username ? `https://t.me/${username}/${result.message_id}` : ''
-        return { slug: 'telegram', success: true, externalUrl }
+        })) as SentMessage
+        return sentResult(result, channelId)
       }
 
       // Multiple images: sendMediaGroup
@@ -61,11 +75,8 @@ export const telegramProvider: CrossPostProvider = {
       const results = (await apiCall(token, 'sendMediaGroup', {
         chat_id: channelId,
         media,
-      })) as Array<{ message_id: number }>
-      const firstId = results[0]?.message_id
-      const username = channelId.startsWith('@') ? channelId.slice(1) : ''
-      const externalUrl = username && firstId ? `https://t.me/${username}/${firstId}` : ''
-      return { slug: 'telegram', success: true, externalUrl }
+      })) as SentMessage[]
+      return sentResult(results[0], channelId)
     } catch (err) {
       return { slug: 'telegram', success: false, error: (err as Error).message }
     }
