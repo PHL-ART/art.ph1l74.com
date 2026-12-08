@@ -2,14 +2,12 @@ import Link from 'next/link'
 import { Header } from '@/shared/ui/Header'
 import { Footer } from '@/shared/ui/Footer'
 import { ErrorContent } from '@/shared/ui/ErrorContent'
-import { getPublicCategories } from '@/entities/category/queries'
 
-export default async function GlobalNotFound() {
-  const categories = await getPublicCategories()
-
+// Next.js renders this fallback during build, before PostgreSQL is available.
+export default function GlobalNotFound() {
   return (
     <>
-      <Header categories={categories} />
+      <Header categories={[]} />
       <main style={{ maxWidth: '1440px', margin: '0 auto' }}>
         <ErrorContent
           code="404"
