@@ -1,5 +1,7 @@
 'use client'
 
+import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
+import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { useCallback, useEffect, useState } from 'react'
 import { AdminSidebar } from '@/features/admin/ui/AdminSidebar'
 import { MediaUploadZone } from './MediaUploadZone'
@@ -101,7 +103,7 @@ export function MediaLibrary() {
   const [selectedFile, setSelectedFile] = useState<MediaFile | null>(null)
   const [loading, setLoading] = useState(false)
 
-  const s3Base = process.env.NEXT_PUBLIC_S3_BASE_URL ?? ''
+  const mediaBase = useMediaBaseUrl()
 
   const fetchFiles = useCallback(async () => {
     setLoading(true)
@@ -189,7 +191,7 @@ export function MediaLibrary() {
                   <MediaFileCard
                     key={file.id}
                     file={file}
-                    src={`${s3Base}/${file.key}`}
+                    src={getMediaUrl(file.key, mediaBase)}
                     isSelected={selectedFile?.id === file.id}
                     onSelect={() => toggleSelection(file)}
                   />

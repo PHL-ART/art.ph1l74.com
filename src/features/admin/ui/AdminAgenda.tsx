@@ -1,5 +1,7 @@
 'use client'
 
+import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
+import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import type { AdminPost } from '@/features/admin/types'
 
 const STATUS_COLOR: Record<string, string> = {
@@ -15,7 +17,7 @@ interface Props {
 }
 
 export function AdminAgenda({ posts, selectedPostId, onSelectPost }: Props) {
-  const s3Base = process.env.NEXT_PUBLIC_S3_BASE_URL
+  const mediaBase = useMediaBaseUrl()
 
   const agenda = posts
     .filter(p => p.status !== 'PUBLISHED')
@@ -32,7 +34,7 @@ export function AdminAgenda({ posts, selectedPostId, onSelectPost }: Props) {
       <h2 className="font-display font-bold text-base m-0 mb-3">Ближайшие публикации</h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
         {agenda.map(post => {
-          const coverSrc = post.coverImageKey && s3Base ? `${s3Base}/${post.coverImageKey}` : null
+          const coverSrc = post.coverImageKey ? getMediaUrl(post.coverImageKey, mediaBase) : null
           const whenLabel = post.scheduledAt
             ? new Date(post.scheduledAt).toLocaleString('ru', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
             : '—'

@@ -5,12 +5,14 @@
 Before the app can serve requests, run Prisma migrations against the production database:
 
 ```bash
-docker exec phlart-web-1 npx prisma migrate deploy
+npx prisma migrate deploy
 ```
 
-Or add a startup script to the container. The migration must run once per new deployment if the schema changed.
+Run the command from a checkout of the revision being deployed with access to the target database. Apply migrations before starting the new web container.
 
 ## S3 CORS
+
+The web container reads `S3_ENDPOINT` and `S3_BUCKET` from its Compose environment at runtime. For FirstVDS, use `S3_ENDPOINT=firsts3.ru`. Updating those values on the VPS requires recreating the web container. For a different provider, set the GitHub Actions variable `S3_ENDPOINT` to the same hostname before building. It adds that host to the image optimizer allowlist.
 
 Run once before first deploy:
 ```bash

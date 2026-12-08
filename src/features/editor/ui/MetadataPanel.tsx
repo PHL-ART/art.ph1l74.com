@@ -1,5 +1,7 @@
 'use client'
 
+import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
+import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { useEffect, useRef, useState } from 'react'
 import { ComboboxSelect, type ComboboxOption } from './ComboboxSelect'
 import type { CrossPostResult } from '@/features/crossposting/types'
@@ -62,8 +64,6 @@ const FIELD: React.CSSProperties = {
 const LABEL = 'font-nav font-bold text-[10px] tracking-[0.1em] uppercase'
 const MUTED: React.CSSProperties = { color: 'rgba(255,255,255,0.5)', display: 'block', marginBottom: 6 }
 
-const S3_BASE = process.env.NEXT_PUBLIC_S3_BASE_URL ?? ''
-
 export function MetadataPanel({
   postId,
   sourcePlatforms,
@@ -103,6 +103,7 @@ export function MetadataPanel({
   onChannelToggle,
   publishResults,
 }: Props) {
+  const mediaBase = useMediaBaseUrl()
   const [mediaFiles, setMediaFiles] = useState<MediaFile[]>([])
   const [publishing, setPublishing] = useState(false)
   const dragRef = useRef<string | null>(null)
@@ -131,7 +132,7 @@ export function MetadataPanel({
 
   function handleDragStart(e: React.DragEvent, file: MediaFile) {
     dragRef.current = file.key
-    e.dataTransfer.setData('text/plain', `${S3_BASE}/${file.key}`)
+    e.dataTransfer.setData('text/plain', getMediaUrl(file.key, mediaBase))
     e.dataTransfer.setData('application/x-media-key', file.key)
     e.dataTransfer.effectAllowed = 'copy'
   }
@@ -279,7 +280,7 @@ export function MetadataPanel({
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={`${S3_BASE}/${file.key}`}
+                    src={getMediaUrl(file.key, mediaBase)}
                     alt={file.filename}
                     style={{ width: '100%', height: 60, objectFit: 'cover', display: 'block', pointerEvents: 'none' }}
                   />

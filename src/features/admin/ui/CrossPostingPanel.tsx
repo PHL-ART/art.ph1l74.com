@@ -1,5 +1,7 @@
 'use client'
 
+import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
+import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import type { AdminPost } from '@/features/admin/types'
 import type { CrossPostResult } from '@/features/crossposting/types'
 
@@ -28,8 +30,8 @@ interface Props {
 }
 
 export function CrossPostingPanel({ post, providers, channels, onToggle, onPublish, isPublishing, publishResults }: Props) {
-  const s3Base = process.env.NEXT_PUBLIC_S3_BASE_URL
-  const coverSrc = post?.coverImageKey && s3Base ? `${s3Base}/${post.coverImageKey}` : null
+  const mediaBase = useMediaBaseUrl()
+  const coverSrc = post?.coverImageKey ? getMediaUrl(post.coverImageKey, mediaBase) : null
   const isPublished = post?.status === 'PUBLISHED'
   const btnDisabled = !post || isPublished || isPublishing
 

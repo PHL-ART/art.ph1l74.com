@@ -1,5 +1,7 @@
 'use client'
 
+import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
+import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { useState } from 'react'
 import { deleteMedia } from '@/features/media/actions/deleteMedia'
 import { uploadToS3 } from '@/features/media/lib/uploadToS3'
@@ -26,10 +28,10 @@ export function MediaSidebar({ file, onClose, onDeleted, onReplaced }: Props) {
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [replacing, setReplacing] = useState(false)
 
+  const mediaBase = useMediaBaseUrl()
   if (!file) return null
 
-  const s3Base = process.env.NEXT_PUBLIC_S3_BASE_URL ?? ''
-  const url = `${s3Base}/${file.key}`
+  const url = getMediaUrl(file.key, mediaBase)
 
   async function handleDelete() {
     setDeleting(true)

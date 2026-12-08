@@ -1,15 +1,13 @@
-import { getPostUrl } from '@/shared/lib/getPostUrl'
+import type { GalleryPhoto } from '@/shared/lib/mediaImageProps'
 import { PhotoClickable } from './PhotoClickable'
 
-export function PhotoBlock({ s3Key, caption }: { s3Key: string; caption?: string }) {
-  const src = getPostUrl(s3Key)
-
+export function PhotoBlock({ photo, index }: { photo: GalleryPhoto; index: number }) {
   return (
     <figure>
-      <PhotoClickable src={src} caption={caption} />
-      {caption && (
+      <PhotoClickable photo={photo} index={index} />
+      {photo.caption && (
         <figcaption className="mt-2 font-body text-[13px] text-caption text-center">
-          {caption}
+          {photo.caption}
         </figcaption>
       )}
     </figure>

@@ -1,3 +1,5 @@
+import { getMediaUrl } from '@/shared/lib/mediaUrl'
+
 export type Block =
   | { type: 'text'; html: string; isLead: boolean }
   | { type: 'heading'; level: 2 | 3; text: string }
@@ -23,7 +25,7 @@ export interface TiptapDoc {
 }
 
 function escapeHtml(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
 function inlineNodesToHtml(nodes: TiptapNode[]): string {
@@ -42,8 +44,7 @@ function inlineNodesToHtml(nodes: TiptapNode[]): string {
 // Security note: blocksToHtml output is fed to TipTap's setContent() (admin-only editor).
 // TipTap/ProseMirror sanitises HTML through its schema before rendering.
 // block.html originates from tiptapJsonToBlocks, which only builds HTML from escaped text nodes.
-export function blocksToHtml(body: { blocks: Block[] }): string {
-  const s3Base = process.env.NEXT_PUBLIC_S3_BASE_URL ?? ''
+export function blocksToHtml(body: { blocks: Block[] }, mediaBase = ''): string {
   return body.blocks
     .map(block => {
       if (block.type === 'text') {
@@ -57,7 +58,7 @@ export function blocksToHtml(body: { blocks: Block[] }): string {
         return `<h${block.level}>${escapeHtml(block.text)}</h${block.level}>`
       }
       if (block.type === 'image') {
-        const src = /^https?:\/\//.test(block.key) ? block.key : `${s3Base}/${block.key}`
+        const src = getMediaUrl(block.key, mediaBase)
         const alt = block.alt ? ` alt="${escapeHtml(block.alt)}"` : ''
         return `<img src="${escapeHtml(src)}" data-key="${escapeHtml(block.key)}"${alt} />`
       }

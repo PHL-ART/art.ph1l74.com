@@ -1,35 +1,30 @@
 'use client'
 
-import { useState } from 'react'
-import Image from 'next/image'
-import { Lightbox } from '@/shared/ui/Lightbox'
+import { mediaImageProps, type GalleryPhoto } from '@/shared/lib/mediaImageProps'
+import { useOpenPhoto } from './PhotoGallery'
 
 interface Props {
-  src: string
-  caption?: string
+  photo: GalleryPhoto
+  index: number
+  aspect?: string
+  sizes?: string
 }
 
-export function PhotoClickable({ src, caption }: Props) {
-  const [open, setOpen] = useState(false)
+export function PhotoClickable({ photo, index, aspect = 'aspect-[3/2]', sizes = '(max-width: 740px) calc(100vw - 88px), 652px' }: Props) {
+  const openPhoto = useOpenPhoto()
 
   return (
-    <>
-      <div
-        className="relative w-full aspect-[3/2] rounded-[2px] overflow-hidden cursor-zoom-in"
-        onClick={() => setOpen(true)}
-      >
-        <Image
-          src={src}
-          alt={caption ?? ''}
-          fill
-          className="object-cover transition-transform duration-300 hover:scale-[1.02]"
-          sizes="(max-width: 768px) 100vw, 860px"
-        />
-      </div>
-
-      {open && (
-        <Lightbox src={src} alt={caption} onClose={() => setOpen(false)} />
-      )}
-    </>
+    <button
+      type="button"
+      className={`relative block w-full ${aspect} overflow-hidden rounded-[2px] cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
+      aria-haspopup="dialog"
+      aria-label={photo.caption ? `Открыть фотографию — ${photo.caption}` : `Открыть фотографию ${index + 1}`}
+      onClick={() => openPhoto(index)}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- These bounded variants are served by the Next.js optimizer. */}
+      <img {...mediaImageProps(photo, [384, 640, 750, 1080], sizes)}
+        alt={photo.caption ?? ''} loading="lazy" decoding="async"
+        className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 hover:scale-[1.02]" />
+    </button>
   )
 }

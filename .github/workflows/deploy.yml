@@ -41,7 +41,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
           build-args: |
-            NEXT_PUBLIC_S3_BASE_URL=${{ secrets.NEXT_PUBLIC_S3_BASE_URL }}
+            S3_ENDPOINT=${{ vars.S3_ENDPOINT }}
 
   deploy:
     name: Deploy to server
@@ -62,15 +62,17 @@ jobs:
           target: /home/projects/ph1l74.art/
 
       - name: SSH deploy
-        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
+        uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           password: ${{ secrets.SSH_PASSWORD }}
           port: ${{ secrets.SERVER_PORT }}
           script: |
+            set -e
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
             cd /home/projects/ph1l74.art
-            docker compose pull web
-            docker compose up -d --no-deps --no-build web
+            export PHL_ART_IMAGE="${{ needs.build.outputs.image }}:${{ github.sha }}"
+            docker compose pull ph1l74-art
+            docker compose up -d --wait --wait-timeout 120 --no-deps --no-build ph1l74-art
             docker image prune -f

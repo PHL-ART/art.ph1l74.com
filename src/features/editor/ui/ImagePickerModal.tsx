@@ -1,5 +1,7 @@
 'use client'
 
+import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
+import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { useEffect, useRef, useState } from 'react'
 import { uploadToS3 } from '@/features/media/lib/uploadToS3'
 import { registerMedia } from '@/features/media/actions/registerMedia'
@@ -25,7 +27,7 @@ export function ImagePickerModal({ open, onClose, onInsert }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const linkInputRef = useRef<HTMLInputElement>(null)
 
-  const s3Base = process.env.NEXT_PUBLIC_S3_BASE_URL ?? ''
+  const mediaBase = useMediaBaseUrl()
 
   useEffect(() => {
     if (!open) return
@@ -54,7 +56,7 @@ export function ImagePickerModal({ open, onClose, onInsert }: Props) {
   function handleInsertSelected() {
     const items = files
       .filter(f => selectedKeys.has(f.key))
-      .map(f => ({ key: f.key, src: `${s3Base}/${f.key}` }))
+      .map(f => ({ key: f.key, src: getMediaUrl(f.key, mediaBase) }))
     if (items.length === 0) return
     onInsert(items)
     onClose()
@@ -70,7 +72,7 @@ export function ImagePickerModal({ open, onClose, onInsert }: Props) {
       setProgress({ current: i + 1, total: arr.length })
       const result = await uploadToS3(arr[i])
       if (result.success && result.key) {
-        inserted.push({ key: result.key, src: `${s3Base}/${result.key}` })
+        inserted.push({ key: result.key, src: getMediaUrl(result.key, mediaBase) })
       }
     }
     setProgress(null)
@@ -142,7 +144,7 @@ export function ImagePickerModal({ open, onClose, onInsert }: Props) {
                     }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`${s3Base}/${file.key}`} alt={file.filename} style={{ width: '100%', height: 90, objectFit: 'cover', display: 'block' }} />
+                    <img src={getMediaUrl(file.key, mediaBase)} alt={file.filename} style={{ width: '100%', height: 90, objectFit: 'cover', display: 'block' }} />
                     {isSelected && (
                       <div style={{
                         position: 'absolute', top: 6, right: 6,
