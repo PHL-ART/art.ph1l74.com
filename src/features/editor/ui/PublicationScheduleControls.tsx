@@ -4,52 +4,60 @@ import type { PublicationScheduleState } from '@/generated/prisma'
 
 export interface EditorPublicationSchedule {
   state: PublicationScheduleState
-  telegram: boolean
-  error: string | null
-  hasTelegramLink: boolean
+  channels: string[]
 }
 
-const telegramState: Partial<Record<PublicationScheduleState, string>> = {
-  READY: 'Анонс ожидает отправки',
-  SENDING: 'Анонс отправляется',
-  SENT: 'Анонс отправлен',
-  SKIPPED: 'Ссылка на публикацию уже привязана',
-  FAILED: 'Анонс не отправлен',
-  UNCERTAIN: 'Проверь канал Telegram. Если анонс вышел, привяжи ссылку в этом редакторе.',
+export interface EditorDelivery {
+  slug: string
+  name: string
+  state: PublicationScheduleState
+  error: string | null
+  url: string | null
+}
+
+const deliveryLabel: Partial<Record<PublicationScheduleState, string>> = {
+  READY: 'Ожидает отправки',
+  SENDING: 'Отправляется',
+  SENT: 'Опубликовано',
+  SKIPPED: 'Публикация уже учтена',
+  FAILED: 'Отправка отклонена',
+  UNCERTAIN: 'Требуется ручная проверка',
 }
 
 export function PublicationScheduleControls({
-  status, schedule, storedDate, scheduledAt, timeZone, busy, telegram, telegramAvailable,
-  onDateChange, onTelegramChange, onCancel, onRetry,
+  status, schedule, deliveries, storedDate, scheduledAt, timeZone, busy,
+  onDateChange, onCancel, onRetry,
 }: {
   status: string
   schedule: EditorPublicationSchedule | null
+  deliveries: EditorDelivery[]
   storedDate: string
   scheduledAt: string
   timeZone: string
   busy: boolean
-  telegram: boolean
-  telegramAvailable: boolean
   onDateChange: (value: string) => void
-  onTelegramChange: (value: boolean) => void
   onCancel: () => void
-  onRetry: () => void
+  onRetry: (slug: string) => void
 }) {
   if (status === 'PUBLISHED') {
-    if (!schedule?.telegram) return null
     return (
-      <section className="flex flex-col gap-2 text-sm text-white/75" aria-label="Статус Telegram">
-        <p role="status">
-          {schedule.state === 'SENT' && !schedule.hasTelegramLink
-            ? 'Анонс отправлен. Публичная ссылка недоступна.'
-            : telegramState[schedule.state]}
-        </p>
-        {schedule.error && <p className="text-red-400">{schedule.error}</p>}
-        {schedule.state === 'FAILED' && (
-          <button type="button" onClick={onRetry} disabled={busy} className="min-h-10 rounded border border-white/20 px-3">
-            Повторить отправку
-          </button>
-        )}
+      <section className="flex flex-col gap-2 text-sm text-white/75" aria-label="Результаты публикации">
+        <p>Сайт · Опубликовано</p>
+        {deliveries.map(({ slug, name, state, error, url }) => (
+          <div key={slug} className="rounded border border-white/15 p-3">
+            <p role="status">{name} · {deliveryLabel[state]}</p>
+            {url && <a className="underline" href={url} target="_blank" rel="noopener noreferrer">Открыть публикацию</a>}
+            {(state === 'SENT' || state === 'SKIPPED') && !url && <p>Ссылку можно привязать вручную.</p>}
+            {state === 'UNCERTAIN' && <p>Проверьте площадку и привяжите ссылку, если запись вышла.</p>}
+            {error && <p className="text-red-400">{error}</p>}
+            {state === 'FAILED' && (
+              <button type="button" onClick={() => onRetry(slug)} disabled={busy}
+                aria-label={`Повторить отправку в ${name}`} className="mt-2 min-h-10 rounded border border-white/20 px-3">
+                Повторить отправку
+              </button>
+            )}
+          </div>
+        ))}
       </section>
     )
   }
@@ -62,24 +70,18 @@ export function PublicationScheduleControls({
       <input id="publish-at" type="datetime-local" value={scheduledAt} onChange={event => onDateChange(event.target.value)}
         className="w-full rounded border border-white/15 bg-[#151012] px-3 py-2 text-sm text-white [color-scheme:dark]"
         disabled={busy || !timeZone} />
-      {timeZone && <p className="text-xs text-white/60">Часовой пояс: {timeZone}</p>}
+      {timeZone && <p className="text-xs text-white/60">Часовой пояс {timeZone}</p>}
       {status === 'SCHEDULED' && (
         <>
           <p role="status" className="text-sm text-white/75">
             {schedule && storedDate
-              ? `Запланировано на ${storedDate.replace('T', ' ')} · ${schedule.telegram ? 'сайт и Telegram' : 'сайт'}`
+              ? `Запланировано на ${storedDate.replace('T', ' ')}${schedule.channels.length ? '' : ' · только сайт'}`
               : schedule ? 'Запланировано' : 'Подтверди старое расписание кнопкой «Запланировать»'}
           </p>
           <button type="button" onClick={onCancel} disabled={busy} className="min-h-10 rounded border border-white/20 px-3 text-sm">
             Снять с расписания
           </button>
         </>
-      )}
-      {scheduledAt && (telegramAvailable || telegram) && (
-        <label className="flex items-center gap-2 text-sm text-white/85">
-          <input type="checkbox" checked={telegram} disabled={busy} onChange={event => onTelegramChange(event.target.checked)} />
-          Отправить анонс в Telegram
-        </label>
       )}
     </section>
   )

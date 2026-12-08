@@ -7,7 +7,9 @@ vi.mock('@/shared/lib/prisma', () => ({
   prisma: {
     social: { findMany: vi.fn() },
     post: { findUnique: vi.fn() },
-    socialLink: { upsert: vi.fn() },
+    socialLink: { findUnique: vi.fn(), upsert: vi.fn() },
+    publicationDelivery: { updateMany: vi.fn() },
+    $transaction: vi.fn(),
   },
 }))
 vi.mock('./providers/telegram', () => ({ telegramProvider: { post: vi.fn() } }))
@@ -19,11 +21,14 @@ describe('crossPostToChannels', () => {
     ] as never)
     vi.mocked(prisma.post.findUnique).mockResolvedValueOnce({
       slug: 'grondo-2025', title: 'Гродно', tags: [], mediaFiles: [],
-      socialLinks: [{ socialId: 'tg', url: 'https://t.me/phlart/1235' }],
+
     } as never)
+    vi.mocked(prisma.socialLink.findUnique).mockResolvedValueOnce({ url: 'https://t.me/phlart/1235' } as never)
+    vi.mocked(prisma.publicationDelivery.updateMany).mockResolvedValue({ count: 1 })
+    vi.mocked(prisma.$transaction).mockImplementation(async callback => callback(prisma))
     vi.mocked(telegramProvider.post).mockResolvedValueOnce({ slug: 'telegram', success: true, externalUrl: 'https://t.me/phlart/1400' })
 
-    expect(await crossPostToChannels('post', { telegram: true })).toEqual([
+    expect(await crossPostToChannels('post', ['telegram'])).toEqual([
       { slug: 'telegram', success: true, externalUrl: 'https://t.me/phlart/1235', alreadyLinked: true },
     ])
     expect(telegramProvider.post).not.toHaveBeenCalled()

@@ -1,53 +1,58 @@
+import { formatPostText } from '../content'
 import type { CrossPostProvider, CrossPostPayload, SocialConfig, CrossPostResult } from '../types'
 
 const VK_API = 'https://api.vk.com/method'
 const VK_V = '5.131'
 
-function buildCaption(payload: CrossPostPayload, groupSlug: string): string {
-  const hashtags = payload.tags.map(t => `#${t}@${groupSlug}`).join(' ')
-  return `${payload.title}\n\n${payload.postUrl}\n\n${hashtags}`
-}
+class VKRejection extends Error {}
 
 async function vkGet(method: string, params: Record<string, string>): Promise<unknown> {
   const url = new URL(`${VK_API}/${method}`)
   Object.entries({ ...params, v: VK_V }).forEach(([k, v]) => url.searchParams.set(k, v))
-  const res = await fetch(url.toString())
+  const res = await fetch(url.toString(), { signal: AbortSignal.timeout(25_000) })
   const data = (await res.json()) as {
     response?: unknown
-    error?: { error_msg: string }
+    error?: { error_msg: string; error_code?: number }
   }
-  if (data.error) throw new Error(`VK ${method}: ${data.error.error_msg}`)
+  if (data.error && res.status < 500 && data.error.error_code && data.error.error_code !== 1 && data.error.error_code !== 10) {
+    throw new VKRejection(`VK ${method}: ${data.error.error_msg}`)
+  }
+  if (!res.ok || data.error) throw new Error(`VK ${method}: нет подтверждения`)
   return data.response
 }
 
 async function vkPost(method: string, params: Record<string, string>): Promise<unknown> {
   const body = new URLSearchParams({ ...params, v: VK_V })
-  const res = await fetch(`${VK_API}/${method}`, { method: 'POST', body })
+  const res = await fetch(`${VK_API}/${method}`, { method: 'POST', body, signal: AbortSignal.timeout(25_000) })
   const data = (await res.json()) as {
     response?: unknown
-    error?: { error_msg: string }
+    error?: { error_msg: string; error_code?: number }
   }
-  if (data.error) throw new Error(`VK ${method}: ${data.error.error_msg}`)
+  if (data.error && res.status < 500 && data.error.error_code && data.error.error_code !== 1 && data.error.error_code !== 10) {
+    throw new VKRejection(`VK ${method}: ${data.error.error_msg}`)
+  }
+  if (!res.ok || data.error) throw new Error(`VK ${method}: нет подтверждения`)
   return data.response
 }
 
 async function uploadPhoto(imageUrl: string, absGroupId: string, token: string): Promise<string> {
   // Get VK upload server URL
-  const serverRes = (await vkGet('photos.getUploadServer', {
+  const serverRes = (await vkGet('photos.getWallUploadServer', {
     group_id: absGroupId,
     access_token: token,
   })) as { upload_url: string }
 
   // Download image from S3
-  const imgRes = await fetch(imageUrl)
+  const imgRes = await fetch(imageUrl, { signal: AbortSignal.timeout(25_000) })
   if (!imgRes.ok) throw new Error(`Failed to download image: ${imageUrl}`)
   const imgBuffer = await imgRes.arrayBuffer()
   const filename = imageUrl.split('/').pop()?.split('?')[0] ?? 'photo.jpg'
 
   // Upload to VK via multipart form
   const form = new FormData()
-  form.append('photo', new Blob([imgBuffer], { type: 'image/jpeg' }), filename)
-  const uploadRes = await fetch(serverRes.upload_url, { method: 'POST', body: form })
+  const contentType = imgRes.headers.get('content-type') ?? 'image/jpeg'
+  form.append('photo', new Blob([imgBuffer], { type: contentType }), filename)
+  const uploadRes = await fetch(serverRes.upload_url, { method: 'POST', body: form, signal: AbortSignal.timeout(25_000) })
   const uploadData = (await uploadRes.json()) as {
     photo: string
     server: number
@@ -72,31 +77,41 @@ export const vkProvider: CrossPostProvider = {
     const { apiToken: token } = config
     const { groupId, groupSlug } = config.config as { groupId: string; groupSlug: string }
     // groupId is stored as "-123456"; VK upload server needs the absolute value
-    const absGroupId = groupId.replace(/^-/, '')
-    const ownerId = groupId.startsWith('-') ? groupId : `-${groupId}`
-
+    let publishing = false
     try {
+      if (!groupId) throw new Error('Укажите ID сообщества ВКонтакте')
+      const absGroupId = groupId.replace(/^-/, '')
+      const ownerId = groupId.startsWith('-') ? groupId : `-${groupId}`
+
       const attachments: string[] = []
       for (const imageUrl of payload.imageUrls.slice(0, 10)) {
         const attachment = await uploadPhoto(imageUrl, absGroupId, token)
         attachments.push(attachment)
       }
 
-      const message = buildCaption(payload, groupSlug)
+      const message = formatPostText(payload, 16384, groupSlug ? '@' + groupSlug : '')
+      publishing = true
       const postRes = (await vkPost('wall.post', {
         owner_id: ownerId,
+        from_group: '1',
         message,
         attachments: attachments.join(','),
         access_token: token,
       })) as { post_id: number }
 
+      if (!postRes?.post_id) throw new Error('ВКонтакте не вернул ID')
       return {
         slug: 'vk',
         success: true,
+        externalId: String(postRes.post_id),
         externalUrl: `https://vk.com/wall${ownerId}_${postRes.post_id}`,
       }
     } catch (err) {
-      return { slug: 'vk', success: false, error: (err as Error).message }
+      const deliveryUncertain = publishing && !(err instanceof VKRejection)
+      return {
+        slug: 'vk', success: false, deliveryUncertain,
+        error: deliveryUncertain ? 'ВКонтакте не подтвердил доставку' : (err as Error).message,
+      }
     }
   },
 }

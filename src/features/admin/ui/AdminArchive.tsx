@@ -1,8 +1,9 @@
 'use client'
 
+import { DeletePostButton } from './DeletePostButton'
+
 import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
-import { useState } from 'react'
 import type { AdminPost } from '@/features/admin/types'
 
 interface Props {
@@ -10,7 +11,7 @@ interface Props {
   onSelectPost?: (id: string) => void
   selectedPostId?: string | null
   hideTitle?: boolean
-  onDelete?: (id: string) => Promise<void>
+  onDeleted: (id: string) => void
 }
 
 function CoverThumb({ post, size }: { post: AdminPost; size: number }) {
@@ -21,24 +22,10 @@ function CoverThumb({ post, size }: { post: AdminPost; size: number }) {
   )
 }
 
-const BASE_COL = '1fr 110px 130px 120px 90px'
-const DELETE_COL = '1fr 110px 130px 120px 90px 44px'
+const COLUMNS = 'minmax(100px, 2fr) minmax(55px, 1fr) minmax(70px, 1fr) auto auto auto'
 const HEADER_CELLS = ['материал', 'раздел', 'дата', 'каналы', 'охват']
 
-export function AdminArchive({ posts, onSelectPost, selectedPostId, hideTitle, onDelete }: Props) {
-  const [confirmId, setConfirmId] = useState<string | null>(null)
-  const [deleting, setDeleting] = useState(false)
-
-  const colTemplate = onDelete ? DELETE_COL : BASE_COL
-
-  async function handleDelete(id: string) {
-    if (!onDelete) return
-    setDeleting(true)
-    await onDelete(id)
-    setDeleting(false)
-    setConfirmId(null)
-  }
-
+export function AdminArchive({ posts, onSelectPost, selectedPostId, hideTitle, onDeleted }: Props) {
   return (
     <div>
       {!hideTitle && (
@@ -53,13 +40,13 @@ export function AdminArchive({ posts, onSelectPost, selectedPostId, hideTitle, o
       {/* Desktop table */}
       <div className="hidden lg:block" style={{ border: '1px solid rgba(255,255,255,0.1)' }}>
         <div
-          style={{ display: 'grid', gridTemplateColumns: colTemplate, gap: 16, padding: '11px 18px', background: 'rgba(255,255,255,0.04)' }}
+          style={{ display: 'grid', gridTemplateColumns: COLUMNS, gap: 16, padding: '11px 18px', background: 'rgba(255,255,255,0.04)' }}
           className="font-nav font-bold text-[10px] tracking-[0.08em] uppercase"
         >
           {HEADER_CELLS.map(cell => (
             <div key={cell} style={{ color: 'rgba(255,255,255,0.5)', textAlign: cell === 'охват' ? 'right' : 'left' }}>{cell}</div>
           ))}
-          {onDelete && <div />}
+          <div />
         </div>
 
         {posts.map(post => {
@@ -67,16 +54,15 @@ export function AdminArchive({ posts, onSelectPost, selectedPostId, hideTitle, o
             ? new Date(post.publishedAt).toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' })
             : '—'
           const isSelected = post.id === selectedPostId
-          const isConfirming = confirmId === post.id
 
           return (
             <div
               key={post.id}
-              onClick={() => !isConfirming && onSelectPost?.(post.id)}
+              onClick={() => onSelectPost?.(post.id)}
               style={{
-                display: 'grid', gridTemplateColumns: colTemplate, gap: 16, padding: '13px 18px',
+                display: 'grid', gridTemplateColumns: COLUMNS, gap: 16, padding: '13px 18px',
                 borderTop: '1px solid rgba(255,255,255,0.07)', alignItems: 'center',
-                cursor: onSelectPost && !isConfirming ? 'pointer' : undefined,
+                cursor: onSelectPost ? 'pointer' : undefined,
                 background: isSelected ? 'rgba(255,59,48,0.06)' : 'transparent',
               }}
             >
@@ -97,39 +83,7 @@ export function AdminArchive({ posts, onSelectPost, selectedPostId, hideTitle, o
                 {post.viewCount.toLocaleString('ru')}
               </div>
 
-              {onDelete && (
-                <div onClick={e => e.stopPropagation()} style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                  {isConfirming ? (
-                    <div className="flex gap-1">
-                      <button
-                        onClick={() => handleDelete(post.id)}
-                        disabled={deleting}
-                        className="font-nav font-bold text-[9px] uppercase"
-                        style={{ background: '#ff3b30', color: '#fff', border: 'none', padding: '3px 7px', cursor: 'pointer' }}
-                      >
-                        Да
-                      </button>
-                      <button
-                        onClick={() => setConfirmId(null)}
-                        className="font-nav font-bold text-[9px] uppercase"
-                        style={{ background: 'rgba(255,255,255,0.08)', color: '#fff', border: 'none', padding: '3px 7px', cursor: 'pointer' }}
-                      >
-                        Нет
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => setConfirmId(post.id)}
-                      style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)', cursor: 'pointer', padding: 4 }}
-                      title="Удалить статью"
-                    >
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                        <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4h6v2" />
-                      </svg>
-                    </button>
-                  )}
-                </div>
-              )}
+              <DeletePostButton postId={post.id} title={post.title} onDeleted={onDeleted} className="text-xs" />
             </div>
           )
         })}
@@ -168,6 +122,7 @@ export function AdminArchive({ posts, onSelectPost, selectedPostId, hideTitle, o
                     <span key={ch} className="font-nav font-bold text-[9px]" style={{ color: 'rgba(255,255,255,0.7)', border: '1px solid rgba(255,255,255,0.18)', padding: '2px 6px' }}>{ch}</span>
                   ))}
                 </div>
+                <DeletePostButton postId={post.id} title={post.title} onDeleted={onDeleted} className="text-xs" />
               </div>
             </div>
           )

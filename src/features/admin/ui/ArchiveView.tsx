@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import type { AdminPost } from '@/features/admin/types'
-import { deletePost } from '@/features/admin/actions/deletePost'
 import { AdminArchive } from './AdminArchive'
 import { PostSettingsPanel } from './PostSettingsPanel'
 
@@ -35,11 +34,6 @@ export function ArchiveView({ selectedPostId, onSelectPost }: Props) {
 
   const selectedPost = posts.find(p => p.id === selectedPostId) ?? null
 
-  async function handleDelete(id: string) {
-    const result = await deletePost(id)
-    if (result.success) fetchPosts(search)
-  }
-
   return (
     <div style={{ padding: '24px 30px', display: 'grid', gridTemplateColumns: '1fr 300px', gap: 22, alignItems: 'start' }}>
       {/* Left column: search + archive table */}
@@ -70,7 +64,10 @@ export function ArchiveView({ selectedPostId, onSelectPost }: Props) {
             hideTitle
             onSelectPost={onSelectPost}
             selectedPostId={selectedPostId}
-            onDelete={handleDelete}
+            onDeleted={id => {
+              if (id === selectedPostId) onSelectPost(id)
+              void fetchPosts(search)
+            }}
           />
         )}
       </div>

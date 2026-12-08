@@ -2,6 +2,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/shared/lib/prisma'
 import { NextRequest } from 'next/server'
+import { publishableSlugs } from '@/features/crossposting/registry'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,14 +10,17 @@ export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions)
   if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const type = new URL(req.url).searchParams.get('type')
+  const params = new URL(req.url).searchParams
+  const type = params.get('type')
   const VALID_SERVICE_TYPES = ['CROSS_POSTING', 'AFTER_POSTING'] as const
   type ValidServiceType = typeof VALID_SERVICE_TYPES[number]
   const where: { type?: ValidServiceType } = type && (VALID_SERVICE_TYPES as readonly string[]).includes(type)
     ? { type: type as ValidServiceType }
     : {}
   const services = await prisma.social.findMany({
-    where,
+    where: type === 'CROSS_POSTING' && params.get('configured') === 'true'
+      ? { ...where, slug: { in: publishableSlugs }, AND: [{ apiToken: { not: null } }, { apiToken: { not: '' } }] }
+      : where,
     orderBy: { createdAt: 'asc' },
     select: { id: true, name: true, slug: true, iconUrl: true, type: true, createdAt: true },
   })

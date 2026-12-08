@@ -1,17 +1,20 @@
 'use client'
 
+import Link from 'next/link'
+import { DeletePostButton } from '@/features/admin/ui/DeletePostButton'
+
 import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { useEffect, useRef, useState } from 'react'
 import { ComboboxSelect, type ComboboxOption } from './ComboboxSelect'
-import type { CrossPostResult } from '@/features/crossposting/types'
 import { SourceLinksEditor, type PostSourceLink, type SourcePlatform } from './SourceLinksEditor'
-import { PublicationScheduleControls, type EditorPublicationSchedule } from './PublicationScheduleControls'
+import { PublicationScheduleControls, type EditorPublicationSchedule, type EditorDelivery } from './PublicationScheduleControls'
 
 interface MediaFile { id: string; key: string; filename: string; type: string }
 
 interface Props {
   postId: string
+  onDeleted: (id: string) => void
   sourcePlatforms: SourcePlatform[]
   socialLinks: PostSourceLink[]
   status: string
@@ -28,9 +31,9 @@ interface Props {
   storedDate: string
   timeZone: string
   publicationSchedule: EditorPublicationSchedule | null
+  deliveries: EditorDelivery[]
+  onSourceLinkChange: () => void
   scheduleBusy: boolean
-  scheduledTelegram: boolean
-  telegramAvailable: boolean
   onTitleChange: (v: string) => void
   onSlugChange: (v: string) => void
   onIsFeaturedChange: (v: boolean) => void
@@ -41,13 +44,12 @@ interface Props {
   onSave: () => void
   onPublish: () => void
   onScheduledAtChange: (v: string) => void
-  onScheduledTelegramChange: (enabled: boolean) => void
   onCancelSchedule: () => void
-  onRetryTelegram: () => void
+  onRetryDelivery: (slug: string) => void
+  hasConfiguredPlatforms: boolean
   providers: { id: string; name: string; slug: string }[]
   channelMap: Record<string, boolean>
   onChannelToggle: (slug: string, enabled: boolean) => void
-  publishResults: CrossPostResult[] | null
 }
 
 const FIELD: React.CSSProperties = {
@@ -66,6 +68,7 @@ const MUTED: React.CSSProperties = { color: 'rgba(255,255,255,0.5)', display: 'b
 
 export function MetadataPanel({
   postId,
+  onDeleted,
   sourcePlatforms,
   socialLinks,
   status,
@@ -82,9 +85,9 @@ export function MetadataPanel({
   storedDate,
   timeZone,
   publicationSchedule,
+  deliveries,
+  onSourceLinkChange,
   scheduleBusy,
-  scheduledTelegram,
-  telegramAvailable,
   onTitleChange,
   onSlugChange,
   onIsFeaturedChange,
@@ -95,13 +98,12 @@ export function MetadataPanel({
   onSave,
   onPublish,
   onScheduledAtChange,
-  onScheduledTelegramChange,
   onCancelSchedule,
-  onRetryTelegram,
+  onRetryDelivery,
   providers,
+  hasConfiguredPlatforms,
   channelMap,
   onChannelToggle,
-  publishResults,
 }: Props) {
   const mediaBase = useMediaBaseUrl()
   const [mediaFiles, setMediaFiles] = useState<MediaFile[]>([])
@@ -138,18 +140,7 @@ export function MetadataPanel({
   }
 
   return (
-    <div
-      style={{
-        width: 300,
-        flexShrink: 0,
-        borderLeft: '1px solid rgba(255,255,255,0.08)',
-        background: '#0a0708',
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        overflowY: 'auto',
-      }}
-    >
+    <div className="flex w-full shrink-0 flex-col border-t border-white/[0.08] bg-[#0a0708] lg:h-full lg:w-[300px] lg:overflow-y-auto lg:border-l lg:border-t-0">
       {/* Scrollable content */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 20, padding: 20 }}>
 
@@ -300,7 +291,7 @@ export function MetadataPanel({
           </div>
         )}
 
-        <SourceLinksEditor postId={postId} platforms={sourcePlatforms} links={socialLinks} />
+        <SourceLinksEditor postId={postId} platforms={sourcePlatforms} links={socialLinks} onChange={onSourceLinkChange} />
 
         {/* Channels section */}
         {!isPublished && providers.length > 0 && (
@@ -313,7 +304,7 @@ export function MetadataPanel({
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {providers.map(provider => {
-                const enabled = channelMap[provider.slug] ?? true
+                const enabled = channelMap[provider.slug] ?? false
                 return (
                   <div
                     key={provider.id}
@@ -367,19 +358,23 @@ export function MetadataPanel({
           </div>
         )}
 
+        {!isPublished && !hasConfiguredPlatforms && (
+          <Link href="/admin/services" className="text-sm text-white/75 underline underline-offset-4">
+            Настроить площадки кросс-постинга
+          </Link>
+        )}
+
         <PublicationScheduleControls
           status={status}
           schedule={publicationSchedule}
+          deliveries={deliveries}
           storedDate={storedDate}
           scheduledAt={scheduledAt}
           timeZone={timeZone}
           busy={scheduleBusy || publishing}
-          telegram={scheduledTelegram}
-          telegramAvailable={telegramAvailable}
           onDateChange={onScheduledAtChange}
-          onTelegramChange={onScheduledTelegramChange}
           onCancel={onCancelSchedule}
-          onRetry={onRetryTelegram}
+          onRetry={onRetryDelivery}
         />
 
       </div>
@@ -404,7 +399,7 @@ export function MetadataPanel({
               width: '100%',
             }}
           >
-            Сохранить черновик
+            {status === 'SCHEDULED' ? 'Сохранить' : 'Сохранить черновик'}
           </button>
         )}
 
@@ -425,47 +420,15 @@ export function MetadataPanel({
           {isPublished
             ? 'Сохранить'
             : scheduledAt
-              ? 'Запланировать'
+              ? publicationSchedule ? 'Обновить расписание' : 'Запланировать'
               : publishing
                 ? 'Публикация...'
-                : 'Опубликовать'}
+                : 'Опубликовать сейчас'}
         </button>
 
-        {publishResults && publishResults.length > 0 && (
-          <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {publishResults.map(r => (
-              <div
-                key={r.slug}
-                className="font-body font-light text-[12px]"
-                style={{
-                  color: r.success ? '#4caf50' : '#ff5a4a',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                <span style={{ fontWeight: 700 }}>{r.success ? '✓' : '✗'}</span>
-                <span>
-                  {r.slug}
-                  {r.success && r.externalUrl ? (
-                    <a
-                      href={r.externalUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ color: 'inherit', marginLeft: 4 }}
-                    >
-                      {' '}— {r.alreadyLinked ? 'ссылка уже привязана' : 'опубликовано'}
-                    </a>
-                  ) : r.success ? (
-                    ' — опубликовано'
-                  ) : (
-                    ` — ошибка: ${r.error}`
-                  )}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+        <div className="mt-2 border-t border-white/10 pt-3">
+          <DeletePostButton postId={postId} title={title} onDeleted={onDeleted} className="min-h-10 text-sm" />
+        </div>
       </div>
     </div>
   )
