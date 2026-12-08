@@ -1,6 +1,6 @@
 services:
   ph1l74-art:
-    image: ghcr.io/phl-art/art.ph1l74.com:latest
+    image: ${PHL_ART_IMAGE:-ghcr.io/phl-art/art.ph1l74.com:latest}
     restart: unless-stopped
     env_file: .env
     healthcheck:

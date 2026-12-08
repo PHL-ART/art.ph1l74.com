@@ -7,13 +7,8 @@ const nextConfig = {
     },
   },
   images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: process.env.S3_ENDPOINT || 'firsts3.ru',
-        pathname: '/**',
-      },
-    ],
+    remotePatterns: [...new Set(['firsts3.ru', process.env.S3_ENDPOINT].filter(Boolean))]
+      .map(hostname => ({ protocol: 'https', hostname, pathname: '/**' })),
   },
 }
 

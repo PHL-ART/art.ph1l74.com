@@ -1,9 +1,13 @@
-export function getPostUrl(s3Key: string): string {
-  if (/^https?:\/\//.test(s3Key)) return s3Key
+import { getMediaUrl } from './mediaUrl'
+
+export function getMediaBaseUrl(): string {
   const endpoint = process.env.S3_ENDPOINT
   const bucket = process.env.S3_BUCKET
-  if (!endpoint || !bucket) {
-    throw new Error('S3_ENDPOINT and S3_BUCKET environment variables must be set')
-  }
-  return `https://${endpoint}/${bucket}/${s3Key}`
+  return endpoint && bucket ? `https://${endpoint}/${bucket}` : ''
+}
+
+export function getPostUrl(s3Key: string): string {
+  const url = getMediaUrl(s3Key, getMediaBaseUrl())
+  if (!url) throw new Error('S3_ENDPOINT and S3_BUCKET environment variables must be set')
+  return url
 }

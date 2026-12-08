@@ -1,5 +1,7 @@
 'use client'
 
+import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
+import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useEditor, EditorContent } from '@tiptap/react'
@@ -249,6 +251,7 @@ function localDateTime(iso: string) {
 
 export function PostEditor({ post, allCategories: initCategories, allTags: initTags, sourcePlatforms }: Props) {
   const router = useRouter()
+  const mediaBase = useMediaBaseUrl()
   const isPublished = post.status === 'PUBLISHED'
 
   const [title, setTitle] = useState(post.title)
@@ -310,7 +313,7 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
       ImageSelectionExtension,
       PasteImageUrlExtension,
     ],
-    content: blocksToHtml(post.body as { blocks: Block[] }),
+    content: blocksToHtml(post.body as { blocks: Block[] }, mediaBase),
     editorProps: {
       attributes: {
         style: 'outline: none; min-height: 400px;',
@@ -452,14 +455,13 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
     }
   }
 
-  const s3Base = process.env.NEXT_PUBLIC_S3_BASE_URL ?? ''
 
   function handleEditorDrop(e: React.DragEvent) {
     const key = e.dataTransfer.getData('application/x-media-key')
     if (!key || !editor) return
     e.preventDefault()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    editor.chain().focus().setImage({ src: `${s3Base}/${key}`, 'data-key': key } as any).run()
+    editor.chain().focus().setImage({ src: getMediaUrl(key, mediaBase), 'data-key': key } as any).run()
   }
 
   return (

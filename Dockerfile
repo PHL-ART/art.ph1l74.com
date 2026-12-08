@@ -7,8 +7,7 @@ FROM node:20-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ARG NEXT_PUBLIC_S3_BASE_URL
-ENV NEXT_PUBLIC_S3_BASE_URL=$NEXT_PUBLIC_S3_BASE_URL
+ARG S3_ENDPOINT
 RUN npx prisma generate
 RUN npm run build
 
@@ -26,6 +25,7 @@ COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 # sharp native binaries are not traced by Next.js standalone — copy explicitly
 COPY --from=builder /app/node_modules/sharp ./node_modules/sharp
 COPY --from=builder /app/node_modules/@img ./node_modules/@img
+RUN mkdir -p .next/cache && chown nextjs:nodejs .next/cache
 USER nextjs
 EXPOSE 3000
 ENV PORT=3000

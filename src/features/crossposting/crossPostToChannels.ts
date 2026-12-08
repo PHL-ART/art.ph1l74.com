@@ -46,14 +46,13 @@ export async function crossPostToChannels(
     return socials.map(s => ({ slug: s.slug, success: false, error: 'Post not found' }))
   }
 
-  const s3Base = process.env.NEXT_PUBLIC_S3_BASE_URL?.replace(/\/+$/, '')
   const photoKeys = extractPhotoKeys(post.body, 10)
   const imageUrls = (photoKeys.length ? photoKeys : post.mediaFiles.map(file => file.key))
     .flatMap(key => {
       const isExternal = /^[a-z][a-z\d+.-]*:|^\/\//i.test(key)
-      let source = key
-      if (!isExternal) source = s3Base ? `${s3Base}/${key}` : getPostUrl(key)
-      const url = normalizePublicLink(source)
+      const url = isExternal
+        ? normalizePublicLink(key) && getPostUrl(key)
+        : getPostUrl(key)
       return url ? [url] : []
     })
   const payload: CrossPostPayload = {

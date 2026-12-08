@@ -1,5 +1,7 @@
 'use client'
 
+import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
+import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { useRouter } from 'next/navigation'
 import type { AdminPost } from '@/features/admin/types'
 
@@ -13,6 +15,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 export function PostSettingsPanel({ post }: Props) {
   const router = useRouter()
+  const mediaBase = useMediaBaseUrl()
 
   if (!post) {
     return (
@@ -24,8 +27,7 @@ export function PostSettingsPanel({ post }: Props) {
     )
   }
 
-  const s3Base = process.env.NEXT_PUBLIC_S3_BASE_URL
-  const coverSrc = post.coverImageKey && s3Base ? `${s3Base}/${post.coverImageKey}` : null
+  const coverSrc = post.coverImageKey ? getMediaUrl(post.coverImageKey, mediaBase) : null
   const isPublished = post.status === 'PUBLISHED'
 
   return (

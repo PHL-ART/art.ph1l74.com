@@ -76,14 +76,15 @@ describeDatabase('scheduled publication on PostgreSQL', () => {
         ] },
       ] } },
     })
-    vi.stubEnv('NEXT_PUBLIC_S3_BASE_URL', 'https://assets.test.example')
+    vi.stubEnv('S3_ENDPOINT', 'assets.test.example')
+    vi.stubEnv('S3_BUCKET', 'phlart')
     expect(await scheduler.schedulePublication(post.id, due, true)).toBe(true)
     const fetch = vi.fn(async (url: string, input: RequestInit) => {
       const current = await prisma.post.findUniqueOrThrow({ where: { id: post.id } })
       expect(current.status).toBe('PUBLISHED')
       expect(url).toMatch(/\/sendMediaGroup$/)
       expect(JSON.parse(String(input.body)).media.map((item: { media: string }) => item.media)).toEqual([
-        'https://test.example/first.jpg', 'https://assets.test.example/media/second.jpg',
+        'https://test.example/first.jpg', 'https://assets.test.example/phlart/media/second.jpg',
       ])
       return Response.json({
         ok: true, result: [

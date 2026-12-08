@@ -28,8 +28,7 @@ describe('blocksToHtml', () => {
 
   it('converts image block with S3 URL and data-key', () => {
     // I2: use vi.stubEnv instead of direct process.env assignment
-    vi.stubEnv('NEXT_PUBLIC_S3_BASE_URL', 'https://cdn.example.com')
-    const result = blocksToHtml({ blocks: [{ type: 'image', key: 'photos/img.jpg' }] })
+    const result = blocksToHtml({ blocks: [{ type: 'image', key: 'photos/img.jpg' }] }, 'https://cdn.example.com')
     expect(result).toContain('src="https://cdn.example.com/photos/img.jpg"')
     expect(result).toContain('data-key="photos/img.jpg"')
   })

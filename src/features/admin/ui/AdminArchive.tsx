@@ -1,5 +1,7 @@
 'use client'
 
+import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
+import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { useState } from 'react'
 import type { AdminPost } from '@/features/admin/types'
 
@@ -12,8 +14,8 @@ interface Props {
 }
 
 function CoverThumb({ post, size }: { post: AdminPost; size: number }) {
-  const s3Base = process.env.NEXT_PUBLIC_S3_BASE_URL
-  const src = post.coverImageKey && s3Base ? `${s3Base}/${post.coverImageKey}` : null
+  const mediaBase = useMediaBaseUrl()
+  const src = post.coverImageKey ? getMediaUrl(post.coverImageKey, mediaBase) : null
   return (
     <div style={{ width: size, height: size, flexShrink: 0, backgroundSize: 'cover', backgroundPosition: 'center', backgroundImage: src ? `url(${src})` : undefined, background: src ? undefined : 'linear-gradient(135deg,#ff3b30,#7a1d18)', border: '1px solid rgba(255,255,255,0.14)' }} />
   )
