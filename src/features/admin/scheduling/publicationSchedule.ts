@@ -6,7 +6,7 @@ export function parseScheduledAt(value: string, now: Date): Date | null {
   return date
 }
 
-export async function schedulePublication(postId: string, runAt: Date, telegram: boolean): Promise<boolean> {
+export async function schedulePublication(postId: string, runAt: Date, channels: string[]): Promise<boolean> {
   return prisma.$transaction(async tx => {
     const changed = await tx.post.updateMany({
       where: { id: postId, status: { in: ['DRAFT', 'SCHEDULED'] } },
@@ -16,8 +16,8 @@ export async function schedulePublication(postId: string, runAt: Date, telegram:
 
     await tx.publicationSchedule.upsert({
       where: { postId },
-      create: { postId, runAt, telegram },
-      update: { runAt, telegram, state: 'PENDING', error: null },
+      create: { postId, runAt, channels },
+      update: { runAt, channels, state: 'PENDING', error: null },
     })
     return true
   })
@@ -36,7 +36,7 @@ export async function cancelPublicationSchedule(postId: string): Promise<boolean
   })
 }
 
-export async function publishOnSite(postId: string, now: Date, scheduledFor?: Date) {
+export async function publishOnSite(postId: string, now: Date, scheduledFor?: Date, immediateChannels: string[] = []) {
   return prisma.$transaction(async tx => {
     // Both scheduler and Studio first guard and lock the Post row.
     const changed = await tx.post.updateMany({
@@ -54,10 +54,15 @@ export async function publishOnSite(postId: string, now: Date, scheduledFor?: Da
     })
     if (!changed.count) return null
 
+    let channels = immediateChannels
     if (scheduledFor) {
-      await tx.publicationSchedule.update({ where: { postId }, data: { state: 'READY' } })
+      const schedule = await tx.publicationSchedule.update({ where: { postId }, data: { state: 'READY' } })
+      channels = schedule.channels
     } else {
       await tx.publicationSchedule.deleteMany({ where: { postId, state: 'PENDING' } })
+    }
+    if (channels.length) {
+      await tx.publicationDelivery.createMany({ data: channels.map(slug => ({ postId, slug })), skipDuplicates: true })
     }
     return tx.post.findUnique({
       where: { id: postId },

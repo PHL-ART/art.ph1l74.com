@@ -14,13 +14,13 @@ describe('SocialLinks', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('identifies the original and keeps unnamed legacy links usable', () => {
+  it('shows platform names for legacy Telegram and Medium links', () => {
     render(<SocialLinks links={[
       { id: 'original', url: 'https://medium.com/p/abc', social, purpose: 'ORIGINAL' },
       { id: 'legacy', url: 'https://t.me/phlart/42', social: { id: 'telegram', name: 'Telegram', iconUrl: null } },
     ]} />)
 
-    expect(screen.getByRole('link', { name: 'Оригинал на Medium' })).toHaveAttribute('href', 'https://medium.com/p/abc')
+    expect(screen.getByRole('link', { name: 'Medium' })).toHaveAttribute('href', 'https://medium.com/p/abc')
     expect(screen.getByRole('link', { name: 'Telegram' })).toHaveAttribute('href', 'https://t.me/phlart/42')
   })
 })

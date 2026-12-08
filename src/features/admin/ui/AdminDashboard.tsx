@@ -53,23 +53,23 @@ export function AdminDashboard() {
   useEffect(() => { fetchDrafts() }, [fetchDrafts])
 
   useEffect(() => {
-    fetch('/api/admin/services?type=CROSS_POSTING')
+    fetch('/api/admin/services?type=CROSS_POSTING&configured=true')
       .then(r => r.json())
       .then(d => setCrossProviders(d.services ?? []))
       .catch(console.error)
   }, [])
 
-  const selectedPost = calendarPosts.find(p => p.id === selectedPostId) ?? null
-  const channels: Record<string, boolean> = channelOverrides[selectedPostId ?? ''] ?? {}
+  const selectedPost = calendarPosts.find(p => p.id === selectedPostId) ?? archivePosts.find(p => p.id === selectedPostId) ?? null
+  const channels: Record<string, boolean> = {
+    ...Object.fromEntries((selectedPost?.scheduledChannels ?? []).map(slug => [slug, true])),
+    ...channelOverrides[selectedPostId ?? ''],
+  }
 
   async function handlePublish() {
     if (!selectedPostId) return
     setIsPublishing(true)
     setPublishResults(null)
-    const channelMap = Object.fromEntries(
-      crossProviders.map(p => [p.slug, channels[p.slug] ?? true])
-    )
-    const result = await publishPost(selectedPostId, channelMap)
+    const result = await publishPost(selectedPostId, channels)
     if (result.success) {
       const data = await fetch(`/api/admin/posts?year=${currentYear}&month=${currentMonth}`).then(r => r.json())
       setCalendarPosts(data.calendarPosts ?? [])
@@ -80,7 +80,18 @@ export function AdminDashboard() {
     setIsPublishing(false)
   }
 
+  function handleDeleted(id: string) {
+    setCalendarPosts(posts => posts.filter(post => post.id !== id))
+    setArchivePosts(posts => posts.filter(post => post.id !== id))
+    setDraftPosts(posts => posts.filter(post => post.id !== id))
+    if (selectedPostId === id) {
+      dispatch(setSelectedPostId(null))
+      setPublishResults(null)
+    }
+  }
+
   function handleSelectPost(id: string) {
+    setPublishResults(null)
     dispatch(setSelectedPostId(id === selectedPostId ? null : id))
   }
 
@@ -108,6 +119,7 @@ export function AdminDashboard() {
               {/* Calendar + cross-posting panel */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 360px', gap: 22, alignItems: 'start' }}>
                 <AdminCalendar
+                  onDeleted={handleDeleted}
                   posts={calendarPosts}
                   year={currentYear}
                   month={currentMonth}
@@ -117,6 +129,7 @@ export function AdminDashboard() {
                   isLoading={isLoading}
                 />
                 <CrossPostingPanel
+                  onDeleted={handleDeleted}
                   post={selectedPost}
                   providers={crossProviders}
                   channels={channels}
@@ -136,6 +149,7 @@ export function AdminDashboard() {
                   onDeleted={fetchDrafts}
                 />
                 <AdminArchive
+                  onDeleted={handleDeleted}
                   posts={archivePosts}
                   onSelectPost={id => router.push(`/admin/post/${id}`)}
                 />
@@ -149,6 +163,7 @@ export function AdminDashboard() {
         {/* Mobile body */}
         <div className="flex lg:hidden flex-col gap-6 px-5 py-5" style={{ paddingBottom: 96 }}>
           <AdminCalendar
+            onDeleted={handleDeleted}
             posts={calendarPosts}
             year={currentYear}
             month={currentMonth}
@@ -158,11 +173,13 @@ export function AdminDashboard() {
             isLoading={isLoading}
           />
           <AdminAgenda
+            onDeleted={handleDeleted}
             posts={calendarPosts}
             selectedPostId={selectedPostId}
             onSelectPost={handleSelectPost}
           />
           <CrossPostingPanel
+            onDeleted={handleDeleted}
             post={selectedPost}
             providers={crossProviders}
             channels={channels}
@@ -178,6 +195,7 @@ export function AdminDashboard() {
             onDeleted={fetchDrafts}
           />
           <AdminArchive
+            onDeleted={handleDeleted}
             posts={archivePosts}
             onSelectPost={id => router.push(`/admin/post/${id}`)}
           />

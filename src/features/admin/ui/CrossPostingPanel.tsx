@@ -1,5 +1,9 @@
 'use client'
 
+import { DeletePostButton } from './DeletePostButton'
+
+import Link from 'next/link'
+
 import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import type { AdminPost } from '@/features/admin/types'
@@ -11,11 +15,11 @@ const STATUS_LABEL: Record<string, string> = {
   DRAFT: 'черновик',
 }
 
-function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+function Toggle({ on, onToggle, name }: { on: boolean; onToggle: () => void; name: string }) {
   return (
-    <div onClick={onToggle} role="switch" aria-checked={on} style={{ cursor: 'pointer', width: 38, height: 21, borderRadius: 999, background: on ? '#ff3b30' : 'rgba(255,255,255,0.14)', position: 'relative', flexShrink: 0 }}>
-      <div style={{ position: 'absolute', top: 2, [on ? 'right' : 'left']: 2, width: 17, height: 17, borderRadius: '50%', background: on ? '#fff' : 'rgba(255,255,255,0.55)', transition: 'left 0.15s, right 0.15s' }} />
-    </div>
+    <button type="button" onClick={onToggle} role="switch" aria-checked={on} aria-label={name} style={{ border: 0, cursor: 'pointer', width: 38, height: 21, borderRadius: 999, background: on ? '#ff3b30' : 'rgba(255,255,255,0.14)', position: 'relative', flexShrink: 0 }}>
+      <span style={{ position: 'absolute', top: 2, [on ? 'right' : 'left']: 2, width: 17, height: 17, borderRadius: '50%', background: on ? '#fff' : 'rgba(255,255,255,0.55)', transition: 'left 0.15s, right 0.15s' }} />
+    </button>
   )
 }
 
@@ -25,11 +29,12 @@ interface Props {
   channels: Record<string, boolean>
   onToggle: (providerSlug: string, enabled: boolean) => void
   onPublish: () => void
+  onDeleted: (id: string) => void
   isPublishing: boolean
   publishResults?: CrossPostResult[] | null
 }
 
-export function CrossPostingPanel({ post, providers, channels, onToggle, onPublish, isPublishing, publishResults }: Props) {
+export function CrossPostingPanel({ post, providers, channels, onToggle, onPublish, isPublishing, publishResults, onDeleted }: Props) {
   const mediaBase = useMediaBaseUrl()
   const coverSrc = post?.coverImageKey ? getMediaUrl(post.coverImageKey, mediaBase) : null
   const isPublished = post?.status === 'PUBLISHED'
@@ -56,15 +61,16 @@ export function CrossPostingPanel({ post, providers, channels, onToggle, onPubli
           </div>
           {!isPublished && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {!providers.length && <Link href="/admin/services" className="text-sm underline">Настроить площадки кросс-постинга</Link>}
               {providers.map((provider) => {
-                const enabled = channels[provider.slug] ?? true
+                const enabled = channels[provider.slug] ?? false
                 return (
                   <div key={provider.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.12)', padding: '13px 15px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
                       <span className="font-nav font-bold text-[13px] tracking-[0.04em]">{provider.name}</span>
                       <span className="font-body font-light text-[13px]" style={{ color: 'rgba(255,255,255,0.55)' }}>{provider.slug}</span>
                     </div>
-                    <Toggle on={enabled} onToggle={() => onToggle(provider.slug, !enabled)} />
+                    <Toggle name={provider.name} on={enabled} onToggle={() => onToggle(provider.slug, !enabled)} />
                   </div>
                 )
               })}
@@ -76,8 +82,13 @@ export function CrossPostingPanel({ post, providers, channels, onToggle, onPubli
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="1.8"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>
           </div>
           <button onClick={onPublish} disabled={btnDisabled} className="font-nav font-bold text-[12px] tracking-[0.06em] uppercase" style={{ marginTop: 22, width: '100%', background: isPublished ? 'rgba(255,255,255,0.1)' : '#ff3b30', color: '#fff', border: 'none', padding: 14, cursor: btnDisabled ? 'not-allowed' : 'pointer', opacity: btnDisabled ? 0.6 : 1, transition: 'opacity 0.15s' }}>
-            {isPublishing ? 'Публикуется...' : isPublished ? 'Уже опубликовано' : 'Опубликовать в выбранные каналы'}
+            {isPublishing ? 'Публикуется...' : isPublished ? 'Уже опубликовано' : 'Опубликовать сейчас'}
           </button>
+          <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+            <Link href={`/admin/post/${post.id}`} className="underline">Редактировать</Link>
+            <DeletePostButton postId={post.id} title={post.title} onDeleted={onDeleted} className="text-sm" />
+          </div>
+          {isPublished && <p className="mt-3 text-sm">Сайт · Опубликовано</p>}
           {publishResults && publishResults.length > 0 && (
             <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 7 }}>
               {publishResults.map(r => (
@@ -87,7 +98,7 @@ export function CrossPostingPanel({ post, providers, channels, onToggle, onPubli
                     {r.slug}
                     {r.success && r.externalUrl
                       ? <a href={r.externalUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', marginLeft: 6 }}>{' '}— {r.alreadyLinked ? 'ссылка уже привязана' : 'опубликовано'}</a>
-                      : r.success ? ' — опубликовано' : ` — ошибка: ${r.error}`}
+                      : r.success ? ' — опубликовано, ссылка недоступна' : r.pending ? ' — отправляется' : r.deliveryUncertain ? ' — требуется ручная проверка' : ` — ошибка: ${r.error}`}
                   </span>
                 </div>
               ))}

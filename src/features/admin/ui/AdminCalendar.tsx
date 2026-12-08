@@ -1,5 +1,9 @@
 'use client'
 
+import { DeletePostButton } from './DeletePostButton'
+
+import Link from 'next/link'
+
 import { buildCalendarDays } from '@/features/admin/lib/buildCalendarDays'
 import type { AdminPost } from '@/features/admin/types'
 
@@ -19,9 +23,10 @@ interface Props {
   onSelectPost: (id: string) => void
   onNavigate: (year: number, month: number) => void
   isLoading: boolean
+  onDeleted: (id: string) => void
 }
 
-export function AdminCalendar({ posts, year, month, selectedPostId, onSelectPost, onNavigate, isLoading }: Props) {
+export function AdminCalendar({ posts, year, month, selectedPostId, onSelectPost, onNavigate, isLoading, onDeleted }: Props) {
   const days = buildCalendarDays(year, month, posts)
 
   function goToPrev() {
@@ -64,13 +69,21 @@ export function AdminCalendar({ posts, year, month, selectedPostId, onSelectPost
               <span className="hidden lg:block font-display font-bold text-[12px]" style={{ color: day.isCurrentMonth ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.22)' }}>{day.num}</span>
               <div className="hidden lg:flex flex-col gap-1.5">
                 {day.posts.map(post => (
-                  <button key={post.id} onClick={() => onSelectPost(post.id)} style={{ all: 'unset', cursor: 'pointer', minWidth: 0, background: 'rgba(255,255,255,0.05)', padding: '5px 7px', display: 'flex', flexDirection: 'column', gap: 2, boxShadow: post.id === selectedPostId ? 'inset 0 0 0 1px #ff3b30' : 'none' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                      <span style={{ width: 6, height: 6, borderRadius: '50%', flexShrink: 0, background: STATUS_COLOR[post.status] ?? STATUS_COLOR.DRAFT }} />
-                      <span className="font-body font-light text-[10px]" style={{ color: 'rgba(255,255,255,0.6)' }}>{post.status === 'PUBLISHED' ? formatTime(post.publishedAt) : formatTime(post.scheduledAt)}</span>
+                  <div key={post.id} className="min-w-0">
+                    <button onClick={() => onSelectPost(post.id)} className="box-border w-full text-left" style={{ cursor: 'pointer', minWidth: 0, background: 'rgba(255,255,255,0.05)', padding: '5px 7px', display: 'flex', flexDirection: 'column', gap: 2, boxShadow: post.id === selectedPostId ? 'inset 0 0 0 1px #ff3b30' : 'none' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                        <span style={{ width: 6, height: 6, borderRadius: '50%', flexShrink: 0, background: STATUS_COLOR[post.status] ?? STATUS_COLOR.DRAFT }} />
+                        <span className="font-body font-light text-[10px]" style={{ color: 'rgba(255,255,255,0.6)' }}>{post.status === 'PUBLISHED' ? formatTime(post.publishedAt) : formatTime(post.scheduledAt)}</span>
+                      </div>
+                      <span className="font-display font-bold text-[11px]" style={{ lineHeight: 1.1, color: 'rgba(255,255,255,0.92)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>{post.title}</span>
+                    </button>
+                    <div className="flex flex-wrap gap-x-1.5 px-1 text-[10px]">
+                      <Link href={`/admin/post/${post.id}`} className="text-white/75 underline">
+                        Редактировать
+                      </Link>
+                      <DeletePostButton postId={post.id} title={post.title} onDeleted={onDeleted} className="text-[10px]" />
                     </div>
-                    <span className="font-display font-bold text-[11px]" style={{ lineHeight: 1.1, color: 'rgba(255,255,255,0.92)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>{post.title}</span>
-                  </button>
+                  </div>
                 ))}
               </div>
               <div className="lg:hidden flex flex-col items-center gap-1 pt-1">

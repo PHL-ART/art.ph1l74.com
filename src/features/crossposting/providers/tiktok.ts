@@ -9,7 +9,8 @@ export const tiktokProvider: CrossPostProvider = {
     return {
       slug: 'tiktok',
       success: false,
-      error: 'TikTok: manual setup required — app approval needed from TikTok Developer Platform',
+      deliveryUncertain: false,
+      error: 'TikTok: manual setup required вЂ” app approval needed from TikTok Developer Platform',
     }
   },
 }

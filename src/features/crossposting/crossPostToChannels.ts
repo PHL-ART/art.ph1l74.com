@@ -1,129 +1,118 @@
+import type { PublicationScheduleState } from '@/generated/prisma'
 import { prisma } from '@/shared/lib/prisma'
 import { normalizePublicLink } from '@/shared/lib/publicLink'
 import { extractPhotoKeys } from '@/shared/lib/extractFirstPhoto'
 import { getPostUrl } from '@/shared/lib/getPostUrl'
+import { extractPostText } from './content'
 import { registry } from './registry'
 import type { CrossPostPayload, CrossPostResult } from './types'
 
-export async function crossPostToChannels(
-  postId: string,
-  channels: Record<string, boolean>,
-): Promise<CrossPostResult[]> {
-  const enabledSlugs = Object.entries(channels)
-    .filter(([, enabled]) => enabled)
-    .map(([slug]) => slug)
+export async function crossPostToChannels(postId: string, slugs: string[]): Promise<CrossPostResult[]> {
+  if (!slugs.length) return []
 
-  if (enabledSlugs.length === 0) return []
-
-  const socials = await prisma.social.findMany({
-    where: { slug: { in: enabledSlugs }, type: 'CROSS_POSTING' },
-    select: { id: true, slug: true, apiToken: true, config: true },
-  })
-
-  if (socials.length === 0) return []
-
-  // MediaFile has no `order` field — omit orderBy (verified from prisma/schema.prisma)
-  const post = await prisma.post.findUnique({
-    where: { id: postId },
-    select: {
-      slug: true,
-      title: true,
-      body: true,
-      tags: { select: { slug: true } },
-      socialLinks: {
-        where: { socialId: { in: socials.map(social => social.id) } },
-        select: { socialId: true, url: true },
+  const [socials, post] = await Promise.all([
+    prisma.social.findMany({
+      where: { slug: { in: slugs }, type: 'CROSS_POSTING' },
+      select: { id: true, slug: true, apiToken: true, config: true },
+    }),
+    prisma.post.findUnique({
+      where: { id: postId, status: 'PUBLISHED' },
+      select: {
+        slug: true, title: true, body: true,
+        tags: { select: { slug: true }, orderBy: { slug: 'asc' } },
+        mediaFiles: { where: { type: 'IMAGE' }, orderBy: { id: 'asc' }, select: { key: true } },
       },
-      mediaFiles: {
-        where: { type: 'IMAGE' },
-        take: 10,
-        select: { key: true },
-      },
-    },
-  })
+    }),
+  ])
+  if (!post) return []
 
-  if (!post) {
-    return socials.map(s => ({ slug: s.slug, success: false, error: 'Post not found' }))
-  }
-
-  const photoKeys = extractPhotoKeys(post.body, 10)
+  const photoKeys = extractPhotoKeys(post.body)
   const imageUrls = (photoKeys.length ? photoKeys : post.mediaFiles.map(file => file.key))
     .flatMap(key => {
       const isExternal = /^[a-z][a-z\d+.-]*:|^\/\//i.test(key)
-      const url = isExternal
-        ? normalizePublicLink(key) && getPostUrl(key)
-        : getPostUrl(key)
+      const url = isExternal ? normalizePublicLink(key) && getPostUrl(key) : getPostUrl(key)
       return url ? [url] : []
     })
   const payload: CrossPostPayload = {
-    title: post.title,
-    tags: post.tags.map(t => t.slug),
-    imageUrls,
+    title: post.title, text: extractPostText(post.body),
+    tags: post.tags.map(tag => tag.slug), imageUrls,
     postUrl: new URL(`/post/${encodeURIComponent(post.slug)}`, process.env.NEXT_PUBLIC_SITE_URL || 'https://art.ph1l74.com').href,
   }
 
-  const settled = await Promise.allSettled(
-    socials.map(social => {
-      const linked = post.socialLinks.find(link => link.socialId === social.id)
-      const externalUrl = linked && normalizePublicLink(linked.url)
-      if (externalUrl) {
-        return Promise.resolve<CrossPostResult>({ slug: social.slug, success: true, externalUrl, alreadyLinked: true })
+  return Promise.all(slugs.map(async slug => {
+    const where = { postId_slug: { postId, slug } }
+    let claimed = false
+    try {
+      const social = socials.find(item => item.slug === slug)
+      const key = social && { postId_socialId: { postId, socialId: social.id } }
+      claimed = (await prisma.publicationDelivery.updateMany({
+        where: { postId, slug, state: 'READY' },
+        data: { state: 'SENDING', error: null },
+      })).count > 0
+      const linked = key && await prisma.socialLink.findUnique({ where: key })
+      const linkedUrl = linked && normalizePublicLink(linked.url)
+      if (!claimed) {
+        const delivery = await prisma.publicationDelivery.findUnique({ where })
+        return {
+          slug, success: delivery?.state === 'SENT' || delivery?.state === 'SKIPPED',
+          alreadyLinked: delivery?.state === 'SKIPPED',
+          pending: delivery?.state === 'SENDING' || delivery?.state === 'READY',
+          deliveryUncertain: delivery?.state === 'UNCERTAIN',
+          externalUrl: linkedUrl || undefined, externalId: linked?.externalId ?? undefined,
+          error: delivery?.error ?? undefined,
+        }
       }
 
-      const provider = registry[social.slug]
-      if (!provider) {
-        return Promise.resolve<CrossPostResult>({
-          slug: social.slug,
-          success: false,
-          error: `No provider registered for slug: ${social.slug}`,
+      let result: CrossPostResult
+      const provider = Object.prototype.hasOwnProperty.call(registry, slug) ? registry[slug] : undefined
+      if (linkedUrl || linked?.externalId) {
+        result = { slug, success: true, externalUrl: linkedUrl || undefined, externalId: linked?.externalId ?? undefined, alreadyLinked: true }
+      } else if (social?.apiToken && provider) {
+        result = await provider.post(payload, {
+          apiToken: social.apiToken,
+          config: (social.config as Record<string, string>) ?? {},
         })
+      } else {
+        result = { slug, success: false, deliveryUncertain: false, error: 'Подключите площадку в настройках студии' }
       }
-      return provider.post(payload, {
-        apiToken: social.apiToken ?? '',
-        config: (social.config as Record<string, string>) ?? {},
-      })
-    }),
-  )
 
-  const results: CrossPostResult[] = settled.map((r, i) =>
-    r.status === 'fulfilled'
-      ? r.value
-      : {
-          slug: socials[i].slug,
-          success: false,
-          error: String((r as PromiseRejectedResult).reason?.message ?? 'Unknown error'),
-        },
-  )
-
-  // Persist results to SocialLink (upsert to support re-publishing)
-  await Promise.all(
-    results.map(async (result, i) => {
-      if (result.alreadyLinked) return
-      const url = result.success && result.externalUrl ? normalizePublicLink(result.externalUrl) : null
-      const externalId = result.success ? result.externalId : undefined
-      const error = result.error ?? null
-      const socialId = socials[i].id
-      await prisma.socialLink.upsert({
-        where: { postId_socialId: { postId, socialId } },
-        update: { error },
-        create: {
-          postId,
-          socialId,
-          url: url ?? '',
-          externalId,
-          purpose: url ? 'ANNOUNCEMENT' : null,
-          error,
-        },
-      })
-      // The author may attach a URL while the provider request is in flight.
-      if (url || externalId) {
-        await prisma.socialLink.updateMany({
-          where: { postId, socialId, url: '' },
-          data: url ? { url, externalId: externalId ?? null, purpose: 'ANNOUNCEMENT' } : { externalId },
+      const state: PublicationScheduleState = result.success
+        ? result.alreadyLinked ? 'SKIPPED' : 'SENT'
+        : result.deliveryUncertain === false ? 'FAILED' : 'UNCERTAIN'
+      const url = result.success ? normalizePublicLink(result.externalUrl) : null
+      const wasLinkedManually = await prisma.$transaction(async tx => {
+        const changed = await tx.publicationDelivery.updateMany({
+          where: { postId, slug, state: { in: ['SENDING', 'UNCERTAIN'] } },
+          data: { state, error: result.error ?? null },
         })
+        if (key && social && result.success && !result.alreadyLinked) {
+          await tx.socialLink.upsert({
+            where: key,
+            create: { postId, socialId: social.id, url: url ?? '', externalId: result.externalId },
+            update: { externalId: result.externalId, error: null },
+          })
+          if (url) await tx.socialLink.updateMany({ where: { postId, socialId: social.id, url: '' }, data: { url } })
+        }
+        return !changed.count
+      })
+      if (wasLinkedManually && key) {
+        const manualLink = await prisma.socialLink.findUnique({ where: key })
+        return {
+          slug, success: true, alreadyLinked: true,
+          externalUrl: normalizePublicLink(manualLink?.url) ?? undefined,
+          externalId: manualLink?.externalId ?? undefined,
+        }
       }
-    }),
-  )
-
-  return results
+      return { ...result, externalUrl: url ?? undefined }
+    } catch (error) {
+      // A lost response or result write must not reopen the delivery.
+      console.error('[crossPostToChannels]', slug, error)
+      const message = 'Не удалось подтвердить результат. Проверьте публикации на площадке.'
+      if (claimed) await prisma.publicationDelivery.updateMany({
+        where: { postId, slug, state: 'SENDING' },
+        data: { state: 'UNCERTAIN', error: message },
+      }).catch(() => undefined)
+      return { slug, success: false, deliveryUncertain: true, error: message }
+    }
+  }))
 }

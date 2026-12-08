@@ -1,5 +1,4 @@
 import { revalidatePath } from 'next/cache'
-import type { PublicationScheduleState } from '@/generated/prisma'
 import { crossPostToChannels } from '@/features/crossposting/crossPostToChannels'
 import { prisma } from '@/shared/lib/prisma'
 import { publishOnSite } from './publicationSchedule'
@@ -9,24 +8,13 @@ const BATCH_SIZE = 8
 const STALE_SEND_MS = 5 * 60 * 1000
 
 export async function runScheduledPublications(now = new Date()) {
-  const staleSend = {
-    state: 'SENDING' as const,
-    updatedAt: { lt: new Date(now.getTime() - STALE_SEND_MS) },
-  }
-  await prisma.publicationSchedule.updateMany({
-    where: {
-      ...staleSend,
-      post: { socialLinks: { some: { social: { slug: 'telegram' }, externalId: { not: null } } } },
-    },
-    data: { state: 'SENT', error: null },
-  })
-  await prisma.publicationSchedule.updateMany({
-    where: staleSend,
-    data: { state: 'UNCERTAIN', error: 'Сбой при отправке. Проверь канал Telegram.' },
+  await prisma.publicationDelivery.updateMany({
+    where: { state: 'SENDING', updatedAt: { lt: new Date(now.getTime() - STALE_SEND_MS) } },
+    data: { state: 'UNCERTAIN', error: 'Сбой при отправке. Проверьте публикации на площадке.' },
   })
 
   const due = await prisma.publicationSchedule.findMany({
-    where: { state: 'PENDING', runAt: { lte: now } },
+    where: { state: 'PENDING', runAt: { lte: now }, post: { status: 'SCHEDULED' } },
     orderBy: [{ runAt: 'asc' }, { postId: 'asc' }],
     take: BATCH_SIZE,
     select: { postId: true, runAt: true },
@@ -37,60 +25,42 @@ export async function runScheduledPublications(now = new Date()) {
     if (await publishOnSite(postId, now, runAt)) published++
   }
 
-  const ready = await prisma.publicationSchedule.findMany({
+  // Keep invalidation recoverable even for a site-only publication.
+  const publishedSchedules = await prisma.publicationSchedule.findMany({
     where: { state: 'READY', post: { status: 'PUBLISHED' } },
     orderBy: [{ runAt: 'asc' }, { postId: 'asc' }],
     take: BATCH_SIZE,
-    select: {
-      postId: true,
-      telegram: true,
-      post: { select: { slug: true, categories: { select: { slug: true } } } },
-    },
+    select: { postId: true, post: { select: { slug: true, categories: { select: { slug: true } } } } },
+  })
+  for (const { postId, post } of publishedSchedules) {
+    revalidatePublication(post)
+    revalidatePath(`/admin/post/${postId}`)
+    await prisma.publicationSchedule.updateMany({
+      where: { postId, state: 'READY' }, data: { state: 'DONE' },
+    })
+  }
+
+  const ready = await prisma.publicationDelivery.findMany({
+    where: { state: 'READY', post: { status: 'PUBLISHED' } },
+    orderBy: [{ updatedAt: 'asc' }, { postId: 'asc' }, { slug: 'asc' }],
+    take: BATCH_SIZE,
+    select: { postId: true, slug: true, post: { select: { slug: true } } },
   })
 
-  const deliveries = await Promise.allSettled(ready.map(async job => {
-    revalidatePublication(job.post)
-    if (!job.telegram) {
-      await prisma.publicationSchedule.updateMany({
-        where: { postId: job.postId, state: 'READY' },
-        data: { state: 'DONE' },
-      })
-      return
-    }
-
-    const claimed = await prisma.publicationSchedule.updateMany({
-      where: { postId: job.postId, state: 'READY' },
-      data: { state: 'SENDING', error: null },
-    })
-    if (!claimed.count) return
-
-    let state: PublicationScheduleState
-    let error: string | null = null
-    try {
-      const [result] = await crossPostToChannels(job.postId, { telegram: true })
-      if (result?.success) {
-        state = result.alreadyLinked ? 'SKIPPED' : 'SENT'
-      } else {
-        state = result && result.deliveryUncertain !== false ? 'UNCERTAIN' : 'FAILED'
-        error = result?.error ?? 'Подключи Telegram в настройках студии'
-      }
-    } catch (cause) {
-      // The response or database write may have been lost after Telegram accepted the request.
-      console.error('[runScheduledPublications] Telegram delivery', job.postId, cause)
-      state = 'UNCERTAIN'
-      error = 'Не удалось сохранить результат. Проверь канал Telegram.'
-    }
-
-    await prisma.publicationSchedule.updateMany({
-      where: { postId: job.postId, state: 'SENDING' },
-      data: { state, error },
-    })
-    revalidatePath(`/post/${job.post.slug}`)
-  }))
-
-  const errors = deliveries.filter(result => result.status === 'rejected')
-  for (const error of errors) {
-    if (error.status === 'rejected') console.error('[runScheduledPublications] Scheduled delivery', error.reason)
+  const byPost = new Map<string, { slug: string; channels: string[] }>()
+  for (const delivery of ready) {
+    const job = byPost.get(delivery.postId) ?? { slug: delivery.post.slug, channels: [] }
+    job.channels.push(delivery.slug)
+    byPost.set(delivery.postId, job)
   }
-  return { published, processed: ready.length - errors.length, errors: errors.length }
+  const deliveries = await Promise.allSettled(Array.from(byPost).map(async ([postId, job]) => {
+    await crossPostToChannels(postId, job.channels)
+    revalidatePath(`/post/${job.slug}`)
+    revalidatePath(`/admin/post/${postId}`)
+    return job.channels.length
+  }))
+  const processed = deliveries.reduce((count, result) => count + (result.status === 'fulfilled' ? result.value : 0), 0)
+  const errors = deliveries.filter(result => result.status === 'rejected')
+  for (const error of errors) console.error('[runScheduledPublications] Scheduled delivery', error.reason)
+  return { published, processed, errors: errors.length }
 }

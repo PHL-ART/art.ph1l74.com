@@ -18,10 +18,11 @@ export async function publishPost(
 
   try {
     const now = new Date()
+    const slugs = Object.keys(channels).filter(slug => channels[slug] === true)
     if (scheduledAt !== undefined) {
       const date = parseScheduledAt(scheduledAt, now)
       if (!date) return { success: false, error: 'Укажи будущую дату и время публикации' }
-      if (!await schedulePublication(postId, date, channels.telegram === true)) {
+      if (!await schedulePublication(postId, date, slugs)) {
         return { success: false, error: 'Материал уже опубликован или удалён' }
       }
       revalidatePath('/admin')
@@ -29,14 +30,15 @@ export async function publishPost(
       return { success: true }
     }
 
-    const post = await publishOnSite(postId, now)
+    const post = await publishOnSite(postId, now, undefined, slugs)
     if (!post) return { success: false, error: 'Материал уже опубликован или удалён' }
     revalidatePublication(post)
-    const results = await crossPostToChannels(postId, channels).catch(error => {
+    const results = await crossPostToChannels(postId, slugs).catch(error => {
       console.error('[publishPost] Cross-posting result unavailable', error)
-      return Object.keys(channels).filter(slug => channels[slug]).map(slug => ({
+      return slugs.map(slug => ({
         slug,
         success: false,
+        deliveryUncertain: true,
         error: 'Не удалось подтвердить результат отправки',
       } satisfies CrossPostResult))
     })

@@ -25,11 +25,12 @@ export async function getCalendarPosts(year: number, month: number): Promise<Adm
         { scheduledAt: { gte: start, lte: end } },
       ],
     },
-    select: adminPostSelect,
+    select: { ...adminPostSelect, publicationSchedule: { select: { channels: true } } },
     orderBy: [{ scheduledAt: 'asc' }, { publishedAt: 'asc' }],
   })
-  return posts.map(p => ({
+  return posts.map(({ publicationSchedule, ...p }) => ({
     ...p,
+    scheduledChannels: publicationSchedule?.channels,
     status: p.status as AdminPost['status'],
     scheduledAt: p.scheduledAt?.toISOString() ?? null,
     publishedAt: p.publishedAt?.toISOString() ?? null,

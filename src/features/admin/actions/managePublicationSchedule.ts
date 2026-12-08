@@ -21,18 +21,18 @@ export async function cancelScheduledPost(postId: string) {
   }
 }
 
-export async function retryScheduledTelegram(postId: string) {
+export async function retryChannelDelivery(postId: string, slug: string) {
   if (!await getServerSession(authOptions)) return { success: false, error: 'Требуется вход в студию' }
   try {
-    const changed = await prisma.publicationSchedule.updateMany({
-      where: { postId, telegram: true, state: 'FAILED', post: { status: 'PUBLISHED' } },
+    const changed = await prisma.publicationDelivery.updateMany({
+      where: { postId, slug, state: 'FAILED', post: { status: 'PUBLISHED' } },
       data: { state: 'READY', error: null },
     })
     if (!changed.count) return { success: false, error: 'Этот результат нельзя повторить автоматически' }
     revalidatePath(`/admin/post/${postId}`)
     return { success: true }
   } catch (error) {
-    console.error('[retryScheduledTelegram]', error)
+    console.error('[retryChannelDelivery]', error)
     return { success: false, error: 'Не удалось запланировать повторную отправку' }
   }
 }

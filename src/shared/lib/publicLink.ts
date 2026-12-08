@@ -1,4 +1,5 @@
-export function normalizePublicLink(value: string): string | null {
+export function normalizePublicLink(value: string | null | undefined): string | null {
+  if (!value) return null
   try {
     const url = new URL(value.trim())
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return null

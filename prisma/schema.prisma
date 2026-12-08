@@ -61,18 +61,31 @@ model Post {
   tags          Tag[]        @relation("PostTags")
   socialLinks   SocialLink[]
   publicationSchedule PublicationSchedule?
+  publicationDeliveries PublicationDelivery[]
 }
 
 model PublicationSchedule {
   postId    String                   @id
   post      Post                     @relation(fields: [postId], references: [id], onDelete: Cascade)
   runAt     DateTime
-  telegram  Boolean
+  channels  String[]                 @default([])
   state     PublicationScheduleState @default(PENDING)
   error     String?
   updatedAt DateTime                 @updatedAt
 
   @@index([state, runAt])
+}
+
+model PublicationDelivery {
+  postId    String
+  post      Post                     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  slug      String
+  state     PublicationScheduleState @default(READY)
+  error     String?
+  updatedAt DateTime                 @updatedAt
+
+  @@id([postId, slug])
+  @@index([state, updatedAt])
 }
 
 model Category {

@@ -14,15 +14,14 @@ describe('SourceLinksEditor', () => {
 
     fireEvent.change(screen.getByLabelText('Ссылки на публикации'), { target: { value: 'telegram' } })
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'https://t.me/phlart/42' } })
-    fireEvent.change(screen.getByLabelText('Назначение ссылки'), { target: { value: 'ORIGINAL' } })
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
 
     expect(await screen.findByText('Ссылка сохранена')).toBeInTheDocument()
-    expect(savePostSocialLink).toHaveBeenNthCalledWith(1, 'article', 'telegram', 'https://t.me/phlart/42', 'ORIGINAL')
+    expect(savePostSocialLink).toHaveBeenNthCalledWith(1, 'article', 'telegram', 'https://t.me/phlart/42')
     fireEvent.click(screen.getByRole('button', { name: 'Удалить' }))
 
     expect(await screen.findByText('Ссылка удалена')).toBeInTheDocument()
-    expect(savePostSocialLink).toHaveBeenNthCalledWith(2, 'article', 'telegram', null, null)
+    expect(savePostSocialLink).toHaveBeenNthCalledWith(2, 'article', 'telegram', null)
     expect(screen.queryByRole('button', { name: 'Удалить' })).toBeNull()
   })
 })

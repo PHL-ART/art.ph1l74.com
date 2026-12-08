@@ -5,6 +5,7 @@ export interface AdminPost {
   title: string
   slug: string
   status: AdminPostStatus
+  scheduledChannels?: string[]
   scheduledAt: string | null   // ISO 8601
   publishedAt: string | null   // ISO 8601
   coverImageKey: string | null

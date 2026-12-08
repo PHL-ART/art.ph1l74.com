@@ -1,3 +1,4 @@
+import { formatPostText } from '../content'
 import type { CrossPostProvider, CrossPostPayload, SocialConfig, CrossPostResult } from '../types'
 
 const API_BASE = 'https://api.telegram.org/bot'
@@ -20,15 +21,6 @@ function sentResult(message: SentMessage | undefined, channelId: string): CrossP
     externalId: String(message.message_id),
     ...(username && { externalUrl: `https://t.me/${username}/${message.message_id}` }),
   }
-}
-
-function buildCaption(payload: CrossPostPayload): string {
-  const link = `\n\n${payload.postUrl}`
-  const title = Array.from(payload.title).slice(0, Math.max(0, 1024 - link.length)).join('')
-  const hashtags = payload.tags.map(t => `#${t}`).join(' ')
-  const remaining = Math.max(0, 1024 - Array.from(title).length - link.length - 2)
-  const tags = Array.from(hashtags).slice(0, remaining).join('')
-  return `${title}${link}${tags ? `\n\n${tags}` : ''}`.trim()
 }
 
 async function apiCall(
@@ -69,7 +61,7 @@ export const telegramProvider: CrossPostProvider = {
     }
 
     try {
-      const caption = buildCaption(payload)
+      const caption = formatPostText(payload, payload.imageUrls.length ? 1024 : 4096)
 
       if (payload.imageUrls.length === 0) {
         const result = await apiCall(token, 'sendMessage', { chat_id: channelId, text: caption }) as SentMessage
@@ -95,7 +87,7 @@ export const telegramProvider: CrossPostProvider = {
         chat_id: channelId,
         media,
       })) as SentMessage[]
-      return sentResult(results[0], channelId)
+      return sentResult(results?.[0], channelId)
     } catch (err) {
       if (err instanceof TelegramRejection) {
         return { slug: 'telegram', success: false, error: err.message, deliveryUncertain: false }

@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import type { SocialLinkPurpose } from '@/generated/prisma'
 import { savePostSocialLink } from '@/features/admin/actions/savePostSocialLink'
 
 export interface SourcePlatform {
@@ -12,16 +11,16 @@ export interface SourcePlatform {
 export interface PostSourceLink {
   socialId: string
   url: string
-  purpose: SocialLinkPurpose | null
 }
 
 const fieldClass = 'w-full rounded border border-white/15 bg-[#151012] px-3 py-2 text-sm text-white'
 const buttonClass = 'min-h-[40px] rounded border border-white/15 px-3 py-1 text-sm hover:border-white/40 disabled:opacity-40'
 
-export function SourceLinksEditor({ postId, platforms, links }: {
+export function SourceLinksEditor({ postId, platforms, links, onChange }: {
   postId: string
   platforms: SourcePlatform[]
   links: PostSourceLink[]
+  onChange?: () => void
 }) {
   const [selectedId, setSelectedId] = useState('')
   const [saved, setSaved] = useState(links)
@@ -56,10 +55,13 @@ export function SourceLinksEditor({ postId, platforms, links }: {
           postId={postId}
           platform={platform}
           link={current}
-          onSaved={(url, purpose) => setSaved(previous => {
-            const otherLinks = previous.filter(link => link.socialId !== platform.id)
-            return url ? [...otherLinks, { socialId: platform.id, url, purpose }] : otherLinks
-          })}
+          onSaved={url => {
+            setSaved(previous => {
+              const otherLinks = previous.filter(link => link.socialId !== platform.id)
+              return url ? [...otherLinks, { socialId: platform.id, url }] : otherLinks
+            })
+            onChange?.()
+          }}
         />
       )}
     </section>
@@ -70,11 +72,10 @@ function LinkForm({ postId, platform, link, onSaved }: {
   postId: string
   platform: SourcePlatform
   link?: PostSourceLink
-  onSaved: (url: string | null, purpose: SocialLinkPurpose | null) => void
+  onSaved: (url: string | null) => void
 }) {
-  const [draft, setDraft] = useState<{ url: string; purpose: SocialLinkPurpose | null } | null>(null)
-  const url = draft?.url ?? link?.url ?? ''
-  const purpose = draft ? draft.purpose : link?.purpose ?? null
+  const [draft, setDraft] = useState<string | null>(null)
+  const url = draft ?? link?.url ?? ''
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -84,12 +85,12 @@ function LinkForm({ postId, platform, link, onSaved }: {
     setError('')
     setNotice('')
     try {
-      const result = await savePostSocialLink(postId, platform.id, value, value === null ? null : purpose)
+      const result = await savePostSocialLink(postId, platform.id, value)
       if (!result.success) {
         setError(result.error)
         return
       }
-      onSaved(result.url, result.url ? purpose : null)
+      onSaved(result.url)
       setDraft(null)
       setNotice(result.url ? 'Ссылка сохранена' : 'Ссылка удалена')
     } catch {
@@ -103,16 +104,7 @@ function LinkForm({ postId, platform, link, onSaved }: {
     <form onSubmit={event => { event.preventDefault(); void save(url) }}>
       <fieldset disabled={pending} className="flex min-w-0 flex-col gap-2">
         <input aria-label={`Ссылка на публикацию в ${platform.name}`} className={fieldClass}
-          type="url" required placeholder="https://…" value={url} onChange={event => setDraft({ url: event.target.value, purpose })} />
-        <select aria-label="Назначение ссылки" className={fieldClass} value={purpose ?? ''}
-          onChange={event => {
-            const value = event.target.value
-            setDraft({ url, purpose: value === 'ORIGINAL' || value === 'ANNOUNCEMENT' ? value : null })
-          }}>
-          <option value="">Название площадки</option>
-          <option value="ORIGINAL">Оригинал</option>
-          <option value="ANNOUNCEMENT">Анонс</option>
-        </select>
+          type="url" required placeholder="https://…" value={url} onChange={event => setDraft(event.target.value)} />
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={buttonClass} disabled={!url.trim()}>Сохранить</button>
           {link && <button type="button" className={buttonClass} onClick={() => void save(null)}>Удалить</button>}
