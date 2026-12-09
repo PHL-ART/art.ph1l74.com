@@ -1,4 +1,11 @@
 services:
+  migrate:
+    image: ${PHL_ART_MIGRATION_IMAGE:-ghcr.io/phl-art/art.ph1l74.com:migrate-latest}
+    profiles: [migration]
+    env_file: .env
+    networks:
+      - ph1l74-network
+
   ph1l74-art:
     image: ${PHL_ART_IMAGE:-ghcr.io/phl-art/art.ph1l74.com:latest}
     restart: unless-stopped

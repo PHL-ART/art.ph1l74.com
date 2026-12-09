@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import type { AdminPost } from '@/features/admin/types'
+import { fetchAdminPosts } from '@/features/admin/lib/fetchAdminPosts'
 import { AdminArchive } from './AdminArchive'
 import { PostSettingsPanel } from './PostSettingsPanel'
 
@@ -14,13 +15,20 @@ export function ArchiveView({ selectedPostId, onSelectPost }: Props) {
   const [search, setSearch] = useState('')
   const [posts, setPosts] = useState<AdminPost[]>([])
   const [loading, setLoading] = useState(false)
+  const [loadError, setLoadError] = useState('')
 
   const fetchPosts = useCallback(async (q: string) => {
     setLoading(true)
     const params = new URLSearchParams({ mode: 'archive', status: 'PUBLISHED', ...(q ? { search: q } : {}) })
-    const data = await fetch(`/api/admin/posts?${params}`).then(r => r.json())
-    setPosts(data.posts ?? [])
-    setLoading(false)
+    setLoadError('')
+    try {
+      const data = await fetchAdminPosts<{ posts: AdminPost[] }>(params.toString())
+      setPosts(data.posts)
+    } catch (error) {
+      setLoadError((error as Error).message)
+    } finally {
+      setLoading(false)
+    }
   }, [])
 
   // Initial load
@@ -54,6 +62,7 @@ export function ArchiveView({ selectedPostId, onSelectPost }: Props) {
           }}
         />
 
+        {loadError && <p role="alert" className="text-sm text-red-400">{loadError}</p>}
         {loading ? (
           <div className="font-body font-light text-sm" style={{ color: 'rgba(255,255,255,0.35)' }}>
             Загрузка...

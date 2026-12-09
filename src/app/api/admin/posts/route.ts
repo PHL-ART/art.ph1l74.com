@@ -1,5 +1,6 @@
 import { getServerSession } from 'next-auth'
 import { NextRequest } from 'next/server'
+import { Prisma } from '@/generated/prisma'
 import { authOptions } from '@/lib/auth'
 import { getCalendarPosts, getArchivePosts, getAllPostsForArchive, type ArchiveFilters } from '@/features/admin/queries'
 
@@ -11,7 +12,18 @@ export async function GET(req: NextRequest) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const { searchParams } = new URL(req.url)
+  try {
+    return await loadPosts(new URL(req.url).searchParams)
+  } catch (error) {
+    console.error('[admin/posts] Failed to load posts', error)
+    if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2021', 'P2022'].includes(error.code)) {
+      return Response.json({ error: 'Студия ожидает обновления схемы базы данных.' }, { status: 503 })
+    }
+    return Response.json({ error: 'Не удалось загрузить посты.' }, { status: 500 })
+  }
+}
+
+async function loadPosts(searchParams: URLSearchParams) {
   const mode = searchParams.get('mode')
 
   if (mode === 'archive') {
