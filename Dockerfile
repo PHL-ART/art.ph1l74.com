@@ -3,6 +3,12 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 
+FROM deps AS migrator
+RUN apk add --no-cache openssl
+COPY prisma.config.ts ./
+COPY prisma ./prisma
+CMD ["./node_modules/.bin/prisma", "migrate", "deploy"]
+
 FROM node:20-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules

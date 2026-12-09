@@ -2,7 +2,16 @@
 import { randomUUID } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import { Client } from 'pg'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import { PrismaPg } from '@prisma/adapter-pg'
+import { PrismaClient } from '@/generated/prisma'
+import type { NextRequest } from 'next/server'
+
+const db = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }))
+vi.mock('@/shared/lib/prisma', () => db)
+vi.mock('next-auth', () => ({ getServerSession: async () => ({ user: {} }) }))
+vi.mock('@/lib/auth', () => ({ authOptions: {} }))
+vi.mock('@/features/editor/ui/PostEditor', () => ({ PostEditor: () => null }))
 
 const databaseUrl = process.env.PHL_SCHEDULER_TEST_DATABASE_URL
 const migration = '20261209120000_crossposting_destinations'
@@ -15,6 +24,7 @@ it.skipIf(!databaseUrl)('backfills legacy schedules and preserves historical lin
 
   const client = new Client({ connectionString: url.href })
   const schema = `migration_${randomUUID().replace(/-/g, '')}`
+  db.prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.href }, { schema }) })
   const migrations = 'prisma/migrations'
   const readMigration = (directory: string) => readFile(`${migrations}/${directory}/migration.sql`, 'utf8')
   await client.connect()
@@ -46,7 +56,34 @@ it.skipIf(!databaseUrl)('backfills legacy schedules and preserves historical lin
         ('medium-original', 'sent', 'md', 'https://medium.com/p/abc', 'abc', 'ORIGINAL');
     `)
 
+    const { GET } = await import('@/app/api/admin/posts/route')
+    const { createDraft } = await import('@/features/admin/actions/createDraft')
+    const { default: PostEditorPage } = await import('@/app/(admin)/admin/post/[id]/page')
+    const overview = new Request('http://localhost/api/admin/posts?year=2026&month=12') as NextRequest
+    const archive = new Request('http://localhost/api/admin/posts?mode=archive&status=PUBLISHED') as NextRequest
+    const draftId = await createDraft()
+    await expect(PostEditorPage({ params: { id: draftId } })).rejects.toMatchObject({
+      code: expect.stringMatching(/^P202[12]$/),
+    })
+    const unavailable = await GET(overview)
+    expect(unavailable.status).toBe(503)
+    expect(await unavailable.json()).toMatchObject({ error: expect.stringContaining('схемы базы данных') })
+
     await client.query(await readMigration(migration))
+    await expect(PostEditorPage({ params: { id: draftId } })).resolves.toMatchObject({
+      props: { post: { id: draftId, status: 'DRAFT', deliveries: [] } },
+    })
+    const overviewResponse = await GET(overview)
+    expect(overviewResponse.status).toBe(200)
+    expect(await overviewResponse.json()).toMatchObject({
+      calendarPosts: expect.arrayContaining([expect.objectContaining({ id: 'pending', scheduledChannels: ['telegram'] })]),
+      archivePosts: expect.arrayContaining([expect.objectContaining({ id: 'sent' })]),
+    })
+    const archiveResponse = await GET(archive)
+    expect(archiveResponse.status).toBe(200)
+    expect(await archiveResponse.json()).toMatchObject({
+      posts: expect.arrayContaining([expect.objectContaining({ id: 'sent' })]),
+    })
     const { rows: schedules } = await client.query(`
       SELECT "postId", "channels", to_char("runAt", 'YYYY-MM-DD HH24:MI') AS date
       FROM "PublicationSchedule" ORDER BY "postId"
@@ -72,6 +109,7 @@ it.skipIf(!databaseUrl)('backfills legacy schedules and preserves historical lin
     ])
   } finally {
     try {
+      await db.prisma.$disconnect()
       await client.query('ROLLBACK')
       await client.query(`DROP SCHEMA "${schema}" CASCADE`)
     } finally {

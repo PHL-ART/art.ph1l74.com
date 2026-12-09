@@ -17,6 +17,7 @@ import { AdminArchive } from './AdminArchive'
 import { AdminBottomNav } from './AdminBottomNav'
 import { ArchiveView } from './ArchiveView'
 import { DraftsTable } from './DraftsTable'
+import { fetchAdminPosts } from '@/features/admin/lib/fetchAdminPosts'
 
 export function AdminDashboard() {
   const router = useRouter()
@@ -30,24 +31,42 @@ export function AdminDashboard() {
   const [draftPosts, setDraftPosts] = useState<AdminPost[]>([])
   const [crossProviders, setCrossProviders] = useState<{ id: string; name: string; slug: string }[]>([])
   const [isLoading, setIsLoading] = useState(false)
+  const [overviewError, setOverviewError] = useState('')
+  const [draftsError, setDraftsError] = useState('')
   const [isPublishing, setIsPublishing] = useState(false)
   const [publishResults, setPublishResults] = useState<CrossPostResult[] | null>(null)
 
-  useEffect(() => {
+  const fetchOverview = useCallback(async (signal?: AbortSignal) => {
     setIsLoading(true)
-    fetch(`/api/admin/posts?year=${currentYear}&month=${currentMonth}`)
-      .then(r => r.json())
-      .then(data => {
-        setCalendarPosts(data.calendarPosts ?? [])
-        setArchivePosts(data.archivePosts ?? [])
-      })
-      .catch(console.error)
-      .finally(() => setIsLoading(false))
+    setOverviewError('')
+    try {
+      const data = await fetchAdminPosts<{ calendarPosts: AdminPost[]; archivePosts: AdminPost[] }>(
+        `year=${currentYear}&month=${currentMonth}`, signal,
+      )
+      if (signal?.aborted) return
+      setCalendarPosts(data.calendarPosts)
+      setArchivePosts(data.archivePosts)
+    } catch (error) {
+      if (!signal?.aborted) setOverviewError((error as Error).message)
+    } finally {
+      if (!signal?.aborted) setIsLoading(false)
+    }
   }, [currentYear, currentMonth])
 
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetchOverview(controller.signal)
+    return () => controller.abort()
+  }, [fetchOverview])
+
   const fetchDrafts = useCallback(async () => {
-    const data = await fetch('/api/admin/posts?mode=archive&status=DRAFT').then(r => r.json())
-    setDraftPosts(data.posts ?? [])
+    setDraftsError('')
+    try {
+      const data = await fetchAdminPosts<{ posts: AdminPost[] }>('mode=archive&status=DRAFT')
+      setDraftPosts(data.posts)
+    } catch (error) {
+      setDraftsError((error as Error).message)
+    }
   }, [])
 
   useEffect(() => { fetchDrafts() }, [fetchDrafts])
@@ -69,15 +88,19 @@ export function AdminDashboard() {
     if (!selectedPostId) return
     setIsPublishing(true)
     setPublishResults(null)
-    const result = await publishPost(selectedPostId, channels)
-    if (result.success) {
-      const data = await fetch(`/api/admin/posts?year=${currentYear}&month=${currentMonth}`).then(r => r.json())
-      setCalendarPosts(data.calendarPosts ?? [])
-      setArchivePosts(data.archivePosts ?? [])
-      fetchDrafts()
-      setPublishResults(result.results ?? null)
+    try {
+      const result = await publishPost(selectedPostId, channels)
+      if (result.success) {
+        setPublishResults(result.results ?? null)
+        await Promise.all([fetchOverview(), fetchDrafts()])
+      } else {
+        setOverviewError(result.error ?? 'Не удалось опубликовать пост.')
+      }
+    } catch {
+      setOverviewError('Не удалось получить результат публикации.')
+    } finally {
+      setIsPublishing(false)
     }
-    setIsPublishing(false)
   }
 
   function handleDeleted(id: string) {
@@ -111,6 +134,8 @@ export function AdminDashboard() {
 
       <div className="flex flex-col flex-1 min-w-0">
         <AdminTopbar />
+        {overviewError && <p role="alert" className="mx-5 mt-4 text-sm text-red-400">Календарь и архив. {overviewError}</p>}
+        {draftsError && <p role="alert" className="mx-5 mt-4 text-sm text-red-400">Черновики. {draftsError}</p>}
 
         {/* Desktop body */}
         <div className="hidden lg:flex flex-col flex-1 gap-5 overflow-auto">

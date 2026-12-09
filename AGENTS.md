@@ -11,7 +11,7 @@ PHL·ART — личное русскоязычное медиа о фотогр�
 - Схема и миграции PostgreSQL находятся в `prisma/`. Prisma 7 читает URL для миграций через `prisma.config.ts`, приложение создаёт клиент с пулом pg и адаптером PrismaPg в `src/shared/lib/prisma.ts`. После установки зависимостей на чистой копии выполни `npx prisma generate` для генерации клиента в `src/generated/prisma`.
 - Аудитория и редакционная подача описаны в [PRODUCT.md](PRODUCT.md), визуальные правила — в [DESIGN.md](DESIGN.md). Тема и токены реализованы в `src/styles/globals.css`, общие компоненты — в `src/shared/ui`. Проверяй мобильную и десктопную версии.
 - Локальный запуск — `npm run dev`, тесты — `npm test`, линтер — `npm run lint`, сборка — `npm run build`. Имена переменных окружения см. в `.env.example`.
-- Деплой описан в [.github/workflows/deploy.yml](.github/workflows/deploy.yml). Push в `main` собирает образ в GHCR, затем сервер обновляет сервис `ph1l74-art` через Docker Compose с тегом коммита. Healthcheck и маршрутизация Traefik заданы в [docker-compose.yml](docker-compose.yml). Адреса медиа строятся при запуске из `S3_ENDPOINT` и `S3_BUCKET`.
+- Деплой описан в [.github/workflows/deploy.yml](.github/workflows/deploy.yml). Push в `main` собирает образ в GHCR, затем сервер применяет миграции PostgreSQL из образа того же коммита командой `prisma migrate deploy` и обновляет сервис `ph1l74-art` через Docker Compose. Ошибка миграции останавливает обновление. Healthcheck и маршрутизация Traefik заданы в [docker-compose.yml](docker-compose.yml). Адреса медиа строятся при запуске из `S3_ENDPOINT` и `S3_BUCKET`.
 
 ## Поддержание контекста
 
