@@ -10,6 +10,7 @@ import type { NextRequest } from 'next/server'
 const db = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }))
 vi.mock('@/shared/lib/prisma', () => db)
 vi.mock('next-auth', () => ({ getServerSession: async () => ({ user: {} }) }))
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/features/editor/ui/PostEditor', () => ({ PostEditor: () => null }))
 
@@ -107,6 +108,56 @@ it.skipIf(!databaseUrl)('backfills legacy schedules and preserves historical lin
       { url: '', externalId: '42', purpose: null },
       { url: 'https://t.me/test/43', externalId: '43', purpose: 'ANNOUNCEMENT' },
     ])
+
+    await client.query(`
+      UPDATE "Social" SET "type" = 'CROSS_POSTING', "apiToken" = 'test-token', "config" = '{"channelId":"@test"}' WHERE "id" = 'tg';
+      INSERT INTO "Social" ("id", "slug", "name", "iconUrl") VALUES ('tg-alias', 'telegram-after', 'Telegram', 'https://example.test/tg.png');
+      INSERT INTO "SocialLink" ("id", "postId", "socialId", "url") VALUES
+        ('manual-only', 'pending', 'tg-alias', 'https://t.me/test/44'),
+        ('fills-receipt', 'sending', 'tg-alias', 'https://t.me/test/42'),
+        ('different-url', 'sent', 'tg-alias', 'https://t.me/test/45');
+    `)
+    await client.query(await readMigration('20261210120000_unify_social_services'))
+    const catalog = await client.query('SELECT "id", "crossPostingEnabled", "iconUrl" FROM "Social" ORDER BY "id"')
+    expect(catalog.rows).toEqual([
+      { id: 'md', crossPostingEnabled: false, iconUrl: null },
+      { id: 'tg', crossPostingEnabled: true, iconUrl: 'https://example.test/tg.png' },
+      { id: 'tg-alias', crossPostingEnabled: false, iconUrl: 'https://example.test/tg.png' },
+    ])
+    const migratedLinks = await client.query(`
+      SELECT "id", "socialId", "url", "externalId" FROM "SocialLink"
+      WHERE "id" IN ('manual-only', 'fills-receipt', 'different-url', 'receipt') ORDER BY "id"
+    `)
+    expect(migratedLinks.rows).toEqual([
+      { id: 'different-url', socialId: 'tg-alias', url: 'https://t.me/test/45', externalId: null },
+      { id: 'manual-only', socialId: 'tg', url: 'https://t.me/test/44', externalId: null },
+      { id: 'receipt', socialId: 'tg', url: 'https://t.me/test/42', externalId: '42' },
+    ])
+
+    const { GET: getServices, POST: addService } = await import('@/app/api/admin/services/route')
+    const { PUT: updateService } = await import('@/app/api/admin/services/[id]/route')
+    const { savePostSocialLinks } = await import('@/features/admin/actions/savePostSocialLink')
+    const catalogUrl = 'http://localhost/api/admin/services'
+    const service = { name: 'ВКонтакте', slug: 'vk', iconUrl: 'https://example.test/vk.png' }
+    const createResponse = await addService(new Request(catalogUrl, { method: 'POST', body: JSON.stringify(service) }))
+    expect(createResponse.status).toBe(201)
+    const { service: vk } = await createResponse.json()
+    expect(vk).toMatchObject({ configured: false })
+    const updateResponse = await updateService(new Request(`${catalogUrl}/${vk.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ ...service, crossPostingEnabled: true, apiToken: 'test-vk-token', config: { groupId: '23' } }),
+    }), { params: { id: vk.id } })
+    expect(updateResponse.status).toBe(200)
+    const configured = await (await getServices(new Request(`${catalogUrl}?configured=true`))).json()
+    expect(configured.services.map(({ slug }: { slug: string }) => slug).sort()).toEqual(['telegram', 'vk'])
+    expect(configured.services.find(({ id }: { id: string }) => id === vk.id)).not.toHaveProperty('apiToken')
+
+    const saved = await savePostSocialLinks(draftId, [
+      { socialId: vk.id, url: 'https://vk.com/wall-23_1' },
+      { socialId: 'md', url: 'https://medium.com/p/draft-link' },
+    ])
+    expect(saved).toMatchObject({ success: true })
+    expect(await db.prisma.socialLink.count({ where: { postId: draftId } })).toBe(2)
   } finally {
     try {
       await db.prisma.$disconnect()

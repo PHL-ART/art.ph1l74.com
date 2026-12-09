@@ -37,11 +37,11 @@ describeDatabase('scheduled publication on PostgreSQL', () => {
     retry = (await import('@/features/admin/actions/managePublicationSchedule')).retryChannelDelivery
     attach = (await import('@/features/admin/actions/savePostSocialLink')).savePostSocialLink
     const telegram = await prisma.social.create({
-      data: { name: 'Telegram test', slug: 'telegram', type: 'CROSS_POSTING', apiToken: 'test-bot', config: { channelId: '@test' } },
+      data: { name: 'Telegram test', slug: 'telegram', crossPostingEnabled: true, apiToken: 'test-bot', config: { channelId: '@test' } },
     })
     telegramId = telegram.id
     vkId = (await prisma.social.create({
-      data: { name: 'VK test', slug: 'vk', type: 'CROSS_POSTING', apiToken: 'test-vk', config: { groupId: '23', groupSlug: 'test' } },
+      data: { name: 'VK test', slug: 'vk', crossPostingEnabled: true, apiToken: 'test-vk', config: { groupId: '23', groupSlug: 'test' } },
     })).id
   })
 

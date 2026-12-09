@@ -12,5 +12,3 @@ export const registry: Record<string, CrossPostProvider> = {
   threads: threadsProvider,
   tiktok: tiktokProvider,
 }
-
-export const publishableSlugs = Object.keys(registry).filter(slug => slug !== 'tiktok')

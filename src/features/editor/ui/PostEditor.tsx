@@ -286,7 +286,7 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
   }, [router, post.status, post.publicationSchedule?.state, post.scheduledAt, hasPendingDelivery])
 
   useEffect(() => {
-    fetch('/api/admin/services?type=CROSS_POSTING&configured=true')
+    fetch('/api/admin/services?configured=true')
       .then(r => r.json())
       .then((d: { services: { id: string; name: string; slug: string }[] }) => {
         const svcs = d.services ?? []
@@ -524,7 +524,6 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
           onCancelSchedule={() => changeSchedule(cancelScheduledPost)}
           onRetryDelivery={slug => changeSchedule(id => retryChannelDelivery(id, slug))}
           providers={channelOptions}
-          hasConfiguredPlatforms={providers.length > 0}
           channelMap={channelMap}
           onChannelsChange={handleChannelsChange}
         />
