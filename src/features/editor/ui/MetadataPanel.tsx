@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { DeletePostButton } from '@/features/admin/ui/DeletePostButton'
+import { DeletePostButton, studioActionClass } from '@/features/admin/ui/DeletePostButton'
 
 import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
@@ -49,7 +49,7 @@ interface Props {
   hasConfiguredPlatforms: boolean
   providers: { id: string; name: string; slug: string }[]
   channelMap: Record<string, boolean>
-  onChannelToggle: (slug: string, enabled: boolean) => void
+  onChannelsChange: (slugs: string[]) => void
 }
 
 const FIELD: React.CSSProperties = {
@@ -103,7 +103,7 @@ export function MetadataPanel({
   providers,
   hasConfiguredPlatforms,
   channelMap,
-  onChannelToggle,
+  onChannelsChange,
 }: Props) {
   const mediaBase = useMediaBaseUrl()
   const [mediaFiles, setMediaFiles] = useState<MediaFile[]>([])
@@ -174,8 +174,9 @@ export function MetadataPanel({
 
         {/* Title */}
         <div>
-          <span className={LABEL} style={MUTED}>Заголовок</span>
+          <label htmlFor="post-title" className={LABEL} style={MUTED}>Заголовок</label>
           <input
+            id="post-title"
             value={title}
             onChange={e => onTitleChange(e.target.value)}
             placeholder="Без названия"
@@ -186,8 +187,9 @@ export function MetadataPanel({
 
         {/* Slug */}
         <div>
-          <span className={LABEL} style={MUTED}>Slug</span>
+          <label htmlFor="post-slug" className={LABEL} style={MUTED}>Slug</label>
           <input
+            id="post-slug"
             value={slug}
             onChange={e => onSlugChange(e.target.value)}
             style={{ ...FIELD, fontSize: 12 }}
@@ -291,77 +293,26 @@ export function MetadataPanel({
           </div>
         )}
 
-        <SourceLinksEditor postId={postId} platforms={sourcePlatforms} links={socialLinks} onChange={onSourceLinkChange} />
-
-        {/* Channels section */}
-        {!isPublished && providers.length > 0 && (
-          <div style={{ marginBottom: 16 }}>
-            <div
-              className="font-nav font-bold text-[11px] tracking-[0.1em] uppercase"
-              style={{ color: 'rgba(255,255,255,0.5)', marginBottom: 8 }}
-            >
-              Каналы
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {providers.map(provider => {
-                const enabled = channelMap[provider.slug] ?? false
-                return (
-                  <div
-                    key={provider.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid rgba(255,255,255,0.1)',
-                      padding: '10px 12px',
-                    }}
-                  >
-                    <span className="font-nav font-bold text-[12px] tracking-[0.04em]">
-                      {provider.name}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onChannelToggle(provider.slug, !enabled)}
-                      role="switch"
-                      aria-checked={enabled}
-                      aria-label={provider.name}
-                      style={{
-                        cursor: 'pointer',
-                        width: 34,
-                        height: 19,
-                        borderRadius: 999,
-                        background: enabled ? '#ff3b30' : 'rgba(255,255,255,0.14)',
-                        position: 'relative',
-                        flexShrink: 0,
-                        padding: 0,
-                        border: 0,
-                      }}
-                    >
-                      <div
-                        style={{
-                          position: 'absolute',
-                          top: 2,
-                          [enabled ? 'right' : 'left']: 2,
-                          width: 15,
-                          height: 15,
-                          borderRadius: '50%',
-                          background: enabled ? '#fff' : 'rgba(255,255,255,0.55)',
-                          transition: 'left 0.15s, right 0.15s',
-                        }}
-                      />
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {!isPublished && !hasConfiguredPlatforms && (
-          <Link href="/admin/services" className="text-sm text-white/75 underline underline-offset-4">
-            Настроить площадки кросс-постинга
-          </Link>
+        {isPublished ? (
+          <SourceLinksEditor postId={postId} platforms={sourcePlatforms} links={socialLinks} onChange={onSourceLinkChange} />
+        ) : (
+          <section className="flex flex-col gap-2">
+            <h2 className="font-nav text-[10px] font-bold uppercase tracking-widest text-white/60">Кросс-постинг</h2>
+            {providers.length > 0 && (
+              <ComboboxSelect
+                label="Площадки кросс-постинга"
+                placeholder="Выбрать площадки"
+                options={providers.map(provider => ({ id: provider.slug, name: provider.name }))}
+                value={providers.filter(provider => channelMap[provider.slug]).map(provider => provider.slug)}
+                onChange={onChannelsChange}
+              />
+            )}
+            {!hasConfiguredPlatforms && (
+              <Link href="/admin/services" className="text-sm text-white/75 underline underline-offset-4">
+                Настроить площадки
+              </Link>
+            )}
+          </section>
         )}
 
         <PublicationScheduleControls
@@ -389,6 +340,7 @@ export function MetadataPanel({
         {!isPublished && (
           <button
             onClick={onSave}
+            disabled={saveStatus === 'saving' || publishing || scheduleBusy}
             className="font-nav font-bold text-[11px] tracking-[0.06em] uppercase"
             style={{
               background: 'rgba(255,255,255,0.08)',
@@ -407,15 +359,7 @@ export function MetadataPanel({
         <button
           onClick={isPublished ? onSave : handlePublish}
           disabled={publishing || scheduleBusy || (!isPublished && !timeZone)}
-          className="font-nav font-bold text-[11px] tracking-[0.06em] uppercase"
-          style={{
-            background: publishing ? 'rgba(255,59,48,0.5)' : '#ff3b30',
-            color: '#fff',
-            border: 'none',
-            padding: '10px 16px',
-            cursor: publishing ? 'default' : 'pointer',
-            width: '100%',
-          }}
+          className={studioActionClass}
         >
           {isPublished
             ? 'Сохранить'
@@ -427,7 +371,7 @@ export function MetadataPanel({
         </button>
 
         <div className="mt-2 border-t border-white/10 pt-3">
-          <DeletePostButton postId={postId} title={title} onDeleted={onDeleted} className="min-h-10 text-sm" />
+          <DeletePostButton postId={postId} title={title} onDeleted={onDeleted} />
         </div>
       </div>
     </div>

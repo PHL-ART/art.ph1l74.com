@@ -1,5 +1,6 @@
 'use client'
 
+import { ScheduleDatePicker } from './ScheduleDatePicker'
 import type { PublicationScheduleState } from '@/generated/prisma'
 
 export interface EditorPublicationSchedule {
@@ -67,9 +68,7 @@ export function PublicationScheduleControls({
       <label className="font-nav text-[10px] font-bold uppercase tracking-widest text-white/60" htmlFor="publish-at">
         Дата публикации
       </label>
-      <input id="publish-at" type="datetime-local" value={scheduledAt} onChange={event => onDateChange(event.target.value)}
-        className="w-full rounded border border-white/15 bg-[#151012] px-3 py-2 text-sm text-white [color-scheme:dark]"
-        disabled={busy || !timeZone} />
+      <ScheduleDatePicker value={scheduledAt} onChange={onDateChange} disabled={busy || !timeZone} />
       {timeZone && <p className="text-xs text-white/60">Часовой пояс {timeZone}</p>}
       {status === 'SCHEDULED' && (
         <>

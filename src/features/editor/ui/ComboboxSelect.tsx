@@ -11,8 +11,9 @@ interface Props {
   value: string[]
   onChange: (ids: string[]) => void
   options: ComboboxOption[]
-  onCreateNew: (name: string) => Promise<ComboboxOption>
+  onCreateNew?: (name: string) => Promise<ComboboxOption>
   placeholder?: string
+  label?: string
 }
 
 export function ComboboxSelect({
@@ -20,6 +21,7 @@ export function ComboboxSelect({
   onChange,
   options,
   onCreateNew,
+  label,
   placeholder = 'Поиск или создать...',
 }: Props) {
   const [input, setInput] = useState('')
@@ -36,7 +38,7 @@ export function ComboboxSelect({
   const items = [...unselected, ...selected]
 
   const hasExact = options.some(o => o.name.toLowerCase() === input.trim().toLowerCase())
-  const showCreate = input.trim().length > 0 && !hasExact
+  const showCreate = Boolean(onCreateNew) && input.trim().length > 0 && !hasExact
   const createIdx = items.length
   const total = createIdx + (showCreate ? 1 : 0)
 
@@ -69,6 +71,7 @@ export function ComboboxSelect({
     if (!name || creating) return
     setCreating(true)
     try {
+      if (!onCreateNew) return
       const created = await onCreateNew(name)
       onChange([...value, created.id])
       setInput('')
@@ -135,17 +138,17 @@ export function ComboboxSelect({
             }}
           >
             {opt.name}
-            <span
-              onMouseDown={e => { e.preventDefault(); e.stopPropagation(); remove(opt.id) }}
-              style={{ cursor: 'pointer', opacity: 0.7, lineHeight: 1 }}
-            >
+            <button type="button" aria-label={`Убрать ${opt.name}`}
+              onClick={event => { event.stopPropagation(); remove(opt.id); inputRef.current?.focus() }}
+              className="px-0.5 text-current opacity-75 hover:opacity-100">
               ×
-            </span>
+            </button>
           </span>
         ))}
         <input
           ref={inputRef}
           value={input}
+          aria-label={label}
           placeholder={selectedOptions.length === 0 ? placeholder : ''}
           onChange={e => { setInput(e.target.value); setOpen(true) }}
           onFocus={() => setOpen(true)}

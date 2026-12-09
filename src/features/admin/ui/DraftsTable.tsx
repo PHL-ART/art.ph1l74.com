@@ -1,7 +1,7 @@
 'use client'
 
 
-import { useState } from 'react'
+import { DeletePostButton } from './DeletePostButton'
 import type { AdminPost } from '@/features/admin/types'
 import { deleteDraft } from '@/features/admin/actions/deleteDraft'
 
@@ -14,17 +14,6 @@ interface Props {
 
 export function DraftsTable({ posts, selectedPostId, onSelectPost, onDeleted }: Props) {
   
-  const [confirmId, setConfirmId] = useState<string | null>(null)
-  const [deleting, setDeleting] = useState(false)
-
-  async function handleDelete(id: string) {
-    setDeleting(true)
-    const result = await deleteDraft(id)
-    setDeleting(false)
-    setConfirmId(null)
-    if (result.success) onDeleted()
-  }
-
   if (posts.length === 0) {
     return (
       <div>
@@ -63,35 +52,7 @@ export function DraftsTable({ posts, selectedPostId, onSelectPost, onDeleted }: 
               <span className="font-body font-light text-[12px]" style={{ color: 'rgba(255,255,255,0.45)', flexShrink: 0 }}>
                 {date}
               </span>
-              {confirmId === post.id ? (
-                <div className="flex gap-1" onClick={e => e.stopPropagation()}>
-                  <button
-                    onClick={() => handleDelete(post.id)}
-                    disabled={deleting}
-                    className="font-nav font-bold text-[10px] uppercase"
-                    style={{ background: '#ff3b30', color: '#fff', border: 'none', padding: '4px 8px', cursor: 'pointer' }}
-                  >
-                    Удалить
-                  </button>
-                  <button
-                    onClick={() => setConfirmId(null)}
-                    className="font-nav font-bold text-[10px] uppercase"
-                    style={{ background: 'rgba(255,255,255,0.08)', color: '#fff', border: 'none', padding: '4px 8px', cursor: 'pointer' }}
-                  >
-                    Отмена
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={e => { e.stopPropagation(); setConfirmId(post.id) }}
-                  style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)', cursor: 'pointer', padding: 4 }}
-                  title="Удалить черновик"
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                    <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4h6v2" />
-                  </svg>
-                </button>
-              )}
+              <DeletePostButton inline action={deleteDraft} postId={post.id} title={post.title} onDeleted={onDeleted} />
             </div>
           )
         })}
