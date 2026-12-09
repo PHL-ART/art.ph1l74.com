@@ -41,9 +41,9 @@ export function PublicationScheduleControls({
   onRetry: (slug: string) => void
 }) {
   if (status === 'PUBLISHED') {
+    if (!deliveries.length) return null
     return (
       <section className="flex flex-col gap-2 text-sm text-white/75" aria-label="Результаты публикации">
-        <p>Сайт · Опубликовано</p>
         {deliveries.map(({ slug, name, state, error, url }) => (
           <div key={slug} className="rounded border border-white/15 p-3">
             <p role="status">{name} · {deliveryLabel[state]}</p>

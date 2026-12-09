@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { savePostSocialLink } from '@/features/admin/actions/savePostSocialLink'
 import { SourceLinksEditor } from './SourceLinksEditor'
@@ -12,18 +12,26 @@ describe('SourceLinksEditor', () => {
       .mockResolvedValueOnce({ success: true, url: null })
     render(<SourceLinksEditor postId="article" platforms={[{ id: 'telegram', name: 'Telegram' }]} links={[]} />)
 
-    fireEvent.focus(screen.getByLabelText('Площадки афтер-постинга'))
-    fireEvent.mouseDown(screen.getByText('Telegram'))
+    const platform = screen.getByRole('button', { name: 'Telegram' })
+    expect(platform).toHaveAccessibleDescription('Ссылка отсутствует')
+    fireEvent.click(platform)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Отменить' }))
+    expect(savePostSocialLink).not.toHaveBeenCalled()
+
+    fireEvent.click(platform)
     fireEvent.change(screen.getByLabelText('Ссылка на публикацию в Telegram'), { target: { value: 'https://t.me/phlart/42' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+    expect(within(screen.getByRole('dialog')).getByText('Telegram')).toHaveClass('bg-[#ff3b30]')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Сохранить' }))
 
-    expect(await screen.findByText('Ссылка сохранена')).toBeInTheDocument()
+    await waitFor(() => expect(platform).toHaveAccessibleDescription('Ссылка привязана'))
     expect(savePostSocialLink).toHaveBeenNthCalledWith(1, 'article', 'telegram', 'https://t.me/phlart/42')
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }))
-
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }))
-    expect(await screen.findByText('Ссылка удалена')).toBeInTheDocument()
+    fireEvent.click(platform)
+    const input = screen.getByLabelText('Ссылка на публикацию в Telegram')
+    expect(input).toHaveValue('https://t.me/phlart/42')
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Сохранить' }))
+    await waitFor(() => expect(platform).toHaveAccessibleDescription('Ссылка отсутствует'))
     expect(savePostSocialLink).toHaveBeenNthCalledWith(2, 'article', 'telegram', null)
-    expect(screen.queryByRole('button', { name: 'Удалить' })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
