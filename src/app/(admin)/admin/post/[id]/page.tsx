@@ -11,7 +11,7 @@ export default async function PostEditorPage({ params }: { params: { id: string 
   const session = await getServerSession(authOptions)
   if (!session) redirect('/admin/login')
 
-  const [post, allCategories, allTags, sourcePlatforms] = await Promise.all([
+  const [post, allCategories, allTags, platforms] = await Promise.all([
     prisma.post.findUnique({
       where: { id: params.id },
       include: {
@@ -24,7 +24,7 @@ export default async function PostEditorPage({ params }: { params: { id: string 
     }),
     prisma.category.findMany({ select: { id: true, name: true }, orderBy: { order: 'asc' } }),
     prisma.tag.findMany({ select: { id: true, name: true } }),
-    prisma.social.findMany({ select: { id: true, name: true, slug: true }, orderBy: { name: 'asc' } }),
+    prisma.social.findMany({ select: { id: true, name: true, slug: true, type: true }, orderBy: { name: 'asc' } }),
   ])
 
   if (!post) notFound()
@@ -46,13 +46,13 @@ export default async function PostEditorPage({ params }: { params: { id: string 
         publicationSchedule: post.publicationSchedule,
         deliveries: post.publicationDeliveries.map(delivery => ({
           ...delivery,
-          name: sourcePlatforms.find(platform => platform.slug === delivery.slug)?.name ?? delivery.slug,
+          name: platforms.find(platform => platform.slug === delivery.slug)?.name ?? delivery.slug,
           url: normalizePublicLink(post.socialLinks.find(link => link.social.slug === delivery.slug)?.url),
         })),
       }}
       allCategories={allCategories}
       allTags={allTags}
-      sourcePlatforms={sourcePlatforms}
+      sourcePlatforms={platforms.filter(platform => platform.type === 'AFTER_POSTING')}
     />
   )
 }
