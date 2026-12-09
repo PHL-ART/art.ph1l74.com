@@ -72,7 +72,7 @@ export function AdminDashboard() {
   useEffect(() => { fetchDrafts() }, [fetchDrafts])
 
   useEffect(() => {
-    fetch('/api/admin/services?type=CROSS_POSTING&configured=true')
+    fetch('/api/admin/services?configured=true')
       .then(r => r.json())
       .then(d => setCrossProviders(d.services ?? []))
       .catch(console.error)

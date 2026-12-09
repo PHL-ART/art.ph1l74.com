@@ -1,120 +1,93 @@
 'use client'
 
-import { ConfirmDeleteDialog } from '@/shared/ui/ConfirmDeleteDialog'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AdminSidebar } from '@/features/admin/ui/AdminSidebar'
-import { CrossPostingBlock } from './CrossPostingBlock'
-import { AfterPostingBlock } from './AfterPostingBlock'
-
-interface Service {
-  id: string
-  name: string
-  slug: string
-  iconUrl: string | null
-  type: string
-}
+import { ConfirmDeleteDialog } from '@/shared/ui/ConfirmDeleteDialog'
+import { ServiceIcon } from '@/shared/ui/ServiceIcon'
+import { studioPrimary } from '@/shared/ui/StudioDialog'
+import { ServiceForm, type CatalogService } from './ServiceForm'
 
 export function ServicesPage() {
-  const [crossServices, setCrossServices] = useState<Service[]>([])
-  const [afterServices, setAfterServices] = useState<Service[]>([])
-
-  const fetchAll = useCallback(async () => {
-    const [cross, after] = await Promise.all([
-      fetch('/api/admin/services?type=CROSS_POSTING').then(r => r.json()),
-      fetch('/api/admin/services?type=AFTER_POSTING').then(r => r.json()),
-    ])
-    setCrossServices(cross.services ?? [])
-    setAfterServices(after.services ?? [])
-  }, [])
-
-  useEffect(() => {
-    fetchAll()
-  }, [fetchAll])
-
-  async function handleAddCross(data: { name: string; slug: string; apiToken: string; config: Record<string, string> | null }) {
-    await fetch('/api/admin/services', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...data, type: 'CROSS_POSTING' }),
-    })
-    fetchAll()
-  }
-
-  async function handleAddAfter(data: { name: string; slug: string; iconUrl?: string }) {
-    await fetch('/api/admin/services', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...data, type: 'AFTER_POSTING' }),
-    })
-    fetchAll()
-  }
-
-  const [serviceToDelete, setServiceToDelete] = useState<{ id: string; name: string } | null>(null)
-  const [deleting, setDeleting] = useState(false)
+  const [services, setServices] = useState<CatalogService[] | null>(null)
+  const [editing, setEditing] = useState<{ service: CatalogService | null } | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const [deleting, setDeleting] = useState<CatalogService | null>(null)
+  const [busy, setBusy] = useState(false)
   const [deleteError, setDeleteError] = useState('')
 
-  async function requestDelete(id: string) {
-    const service = [...crossServices, ...afterServices].find(item => item.id === id)
-    if (!service) return
-    setDeleteError('')
-    setServiceToDelete(service)
-  }
+  useEffect(() => {
+    fetch('/api/admin/services')
+      .then(async response => {
+        if (!response.ok) throw new Error('Failed to load catalog')
+        setServices((await response.json()).services)
+      })
+      .catch(() => setLoadError('Не удалось загрузить сервисы.'))
+  }, [])
 
-  async function handleDelete() {
-    if (!serviceToDelete) return
-    setDeleting(true)
+  async function remove() {
+    if (!deleting) return
+    setBusy(true)
     setDeleteError('')
     try {
-      const response = await fetch(`/api/admin/services/${serviceToDelete.id}`, { method: 'DELETE' })
-      if (!response.ok) throw new Error('Failed to delete service')
-      setServiceToDelete(null)
-      void fetchAll()
+      const response = await fetch(`/api/admin/services/${deleting.id}`, { method: 'DELETE' })
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}))
+        setDeleteError(body.error ?? 'Не удалось удалить сервис.')
+        return
+      }
+      setServices(current => current?.filter(service => service.id !== deleting.id) ?? [])
+      setDeleting(null)
     } catch {
-      setDeleteError('Не удалось удалить площадку.')
+      setDeleteError('Не удалось удалить сервис.')
     } finally {
-      setDeleting(false)
+      setBusy(false)
     }
   }
 
   return (
-    <div className="flex min-h-screen" style={{ background: '#0e0a0b', color: '#fff' }}>
+    <div className="flex min-h-screen bg-[#0e0a0b] text-white">
       <AdminSidebar />
-      <div className="flex flex-col flex-1 min-w-0">
-        {/* Page header */}
-        <div
-          className="px-8 py-5"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}
-        >
-          <h1 className="font-display font-bold m-0" style={{ fontSize: 24 }}>
-            Сервисы
-          </h1>
-        </div>
-
-        {/* Two-column grid: CrossPosting | AfterPosting */}
-        <div
-          style={{
-            padding: '24px 32px',
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: 24,
-            alignItems: 'start',
-          }}
-        >
-          <CrossPostingBlock
-            services={crossServices}
-            onAdd={handleAddCross}
-            onDelete={requestDelete}
-          />
-          <AfterPostingBlock
-            services={afterServices}
-            onAdd={handleAddAfter}
-            onDelete={requestDelete}
-          />
-        </div>
-      </div>
-      {serviceToDelete && (
-        <ConfirmDeleteDialog title="Удалить площадку?" description={`«${serviceToDelete.name}» будет удалена из настроек студии.`}
-          pending={deleting} error={deleteError} onCancel={() => setServiceToDelete(null)} onConfirm={handleDelete} />
+      <main className="min-w-0 flex-1">
+        <header className="border-b border-white/10 px-5 py-5 sm:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="font-display text-2xl font-bold">Сервисы</h1>
+            <button type="button" className={studioPrimary} onClick={() => setEditing({ service: null })}>Добавить сервис</button>
+          </div>
+        </header>
+        <section className="mx-5 my-6 max-w-4xl sm:mx-8">
+          {loadError && <p role="alert" className="text-sm text-red-400">{loadError}</p>}
+          {!services && !loadError && <p role="status" className="text-sm text-white/65">Загрузка…</p>}
+          {services?.length === 0 && <p className="text-sm text-white/65">Сервисов пока нет.</p>}
+          {Boolean(services?.length) && (
+            <ul className="divide-y divide-white/10 border border-white/10">
+              {services?.map(service => (
+                <li key={service.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <ServiceIcon name={service.name} iconUrl={service.iconUrl} />
+                    <div className="min-w-0">
+                      <p className="break-words font-display text-sm font-bold">{service.name}</p>
+                      <p className="break-all text-xs text-white/55">{service.slug}</p>
+                    </div>
+                  </div>
+                  <span className="text-xs text-white/65">{service.configured ? 'Кросс-постинг включён' : service.crossPostingEnabled ? 'Нужна настройка API' : 'Ручная привязка'}</span>
+                  <div className="flex gap-3 text-xs">
+                    <button type="button" className="min-h-10 underline" onClick={() => setEditing({ service })}>Редактировать</button>
+                    <button type="button" className="min-h-10 text-red-400" onClick={() => { setDeleteError(''); setDeleting(service) }}>Удалить</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </main>
+      {editing && <ServiceForm service={editing.service} onClose={() => setEditing(null)} onSaved={service => {
+        setServices(current => [...(current ?? []).filter(item => item.id !== service.id), service]
+          .sort((a, b) => a.name.localeCompare(b.name, 'ru')))
+        setEditing(null)
+      }} />}
+      {deleting && (
+        <ConfirmDeleteDialog title="Удалить сервис?" description={`Сервис «${deleting.name}» будет удалён из каталога.`}
+          pending={busy} error={deleteError} onCancel={() => setDeleting(null)} onConfirm={remove} />
       )}
     </div>
   )

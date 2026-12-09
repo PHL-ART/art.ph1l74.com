@@ -24,7 +24,7 @@ export default async function PostEditorPage({ params }: { params: { id: string 
     }),
     prisma.category.findMany({ select: { id: true, name: true }, orderBy: { order: 'asc' } }),
     prisma.tag.findMany({ select: { id: true, name: true } }),
-    prisma.social.findMany({ select: { id: true, name: true, slug: true, type: true }, orderBy: { name: 'asc' } }),
+    prisma.social.findMany({ select: { id: true, name: true, slug: true }, orderBy: { name: 'asc' } }),
   ])
 
   if (!post) notFound()
@@ -52,7 +52,7 @@ export default async function PostEditorPage({ params }: { params: { id: string 
       }}
       allCategories={allCategories}
       allTags={allTags}
-      sourcePlatforms={platforms.filter(platform => platform.type === 'AFTER_POSTING')}
+      sourcePlatforms={platforms}
     />
   )
 }

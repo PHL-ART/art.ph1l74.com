@@ -75,7 +75,7 @@ export function PublicationScheduleControls({
           <p role="status" className="text-sm text-white/75">
             {schedule && storedDate
               ? `Запланировано на ${storedDate.replace('T', ' ')}${schedule.channels.length ? '' : ' · только сайт'}`
-              : schedule ? 'Запланировано' : 'Подтверди старое расписание кнопкой «Запланировать»'}
+              : schedule ? 'Запланировано' : 'Подтверди старое расписание кнопкой «Отложить публикацию»'}
           </p>
           <button type="button" onClick={onCancel} disabled={busy} className="min-h-10 rounded border border-white/20 px-3 text-sm">
             Снять с расписания

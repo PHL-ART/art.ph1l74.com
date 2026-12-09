@@ -11,10 +11,24 @@ export async function savePostSocialLink(
   socialId: string,
   url: string | null,
 ): Promise<{ success: true; url: string | null } | { success: false; error: string }> {
+  const result = await savePostSocialLinks(postId, [{ socialId, url }])
+  return result.success ? { success: true, url: result.links[0].url } : result
+}
+
+type LinkChange = { socialId: string; url: string | null }
+
+export async function savePostSocialLinks(
+  postId: string,
+  changes: LinkChange[],
+): Promise<{ success: true; links: LinkChange[] } | { success: false; error: string }> {
   if (!await getServerSession(authOptions)) return { success: false, error: 'Требуется вход в студию' }
-  const normalized = typeof url === 'string' ? normalizePublicLink(url) : null
-  if (url !== null && !normalized) {
-    return { success: false, error: 'Введи полный адрес публикации с http:// или https://' }
+  const normalized: LinkChange[] = []
+  for (const { socialId, url } of changes) {
+    const value = typeof url === 'string' ? normalizePublicLink(url) : null
+    if (!socialId || (url !== null && !value)) {
+      return { success: false, error: 'Введите полный адрес публикации с http:// или https://.' }
+    }
+    normalized.push({ socialId, url: value })
   }
 
   try {
@@ -22,28 +36,30 @@ export async function savePostSocialLink(
     if (!post) return { success: false, error: 'Материал не найден' }
 
     await prisma.$transaction(async tx => {
-      if (normalized) {
-        const social = await tx.social.findUniqueOrThrow({ where: { id: socialId }, select: { slug: true } })
-        await tx.publicationDelivery.updateMany({
-          where: { postId, slug: social.slug, state: { in: ['READY', 'SENDING', 'FAILED', 'UNCERTAIN'] } },
-          data: { state: 'SKIPPED', error: null },
-        })
-        await tx.socialLink.upsert({
-          where: { postId_socialId: { postId, socialId } },
-          create: { postId, socialId, url: normalized },
-          update: { url: normalized, error: null },
-        })
-      } else {
-        await tx.socialLink.deleteMany({ where: { postId, socialId, externalId: null } })
-        await tx.socialLink.updateMany({ where: { postId, socialId }, data: { url: '' } })
+      for (const { socialId, url } of normalized.sort((a, b) => a.socialId.localeCompare(b.socialId))) {
+        if (url) {
+          const social = await tx.social.findUniqueOrThrow({ where: { id: socialId }, select: { slug: true } })
+          await tx.publicationDelivery.updateMany({
+            where: { postId, slug: social.slug, state: { in: ['READY', 'SENDING', 'FAILED', 'UNCERTAIN'] } },
+            data: { state: 'SKIPPED', error: null },
+          })
+          await tx.socialLink.upsert({
+            where: { postId_socialId: { postId, socialId } },
+            create: { postId, socialId, url },
+            update: { url, error: null },
+          })
+        } else {
+          await tx.socialLink.deleteMany({ where: { postId, socialId, externalId: null } })
+          await tx.socialLink.updateMany({ where: { postId, socialId }, data: { url: '' } })
+        }
       }
     })
 
     if (post.status === 'PUBLISHED') revalidatePath(`/post/${post.slug}`)
     revalidatePath(`/admin/post/${postId}`)
-    return { success: true, url: normalized }
+    return { success: true, links: normalized }
   } catch (error) {
-    console.error('[savePostSocialLink]', error)
-    return { success: false, error: 'Не удалось сохранить ссылку' }
+    console.error('[savePostSocialLinks]', error)
+    return { success: false, error: 'Не удалось сохранить ссылки' }
   }
 }

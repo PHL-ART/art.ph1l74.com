@@ -4,6 +4,7 @@ import { normalizePublicLink } from '@/shared/lib/publicLink'
 import { extractPhotoKeys } from '@/shared/lib/extractFirstPhoto'
 import { getPostUrl } from '@/shared/lib/getPostUrl'
 import { extractPostText } from './content'
+import { canCrossPost } from '@/features/services/platformFields'
 import { registry } from './registry'
 import type { CrossPostPayload, CrossPostResult } from './types'
 
@@ -12,8 +13,8 @@ export async function crossPostToChannels(postId: string, slugs: string[]): Prom
 
   const [socials, post] = await Promise.all([
     prisma.social.findMany({
-      where: { slug: { in: slugs }, type: 'CROSS_POSTING' },
-      select: { id: true, slug: true, apiToken: true, config: true },
+      where: { slug: { in: slugs } },
+      select: { id: true, slug: true, apiToken: true, config: true, crossPostingEnabled: true },
     }),
     prisma.post.findUnique({
       where: { id: postId, status: 'PUBLISHED' },
@@ -67,7 +68,7 @@ export async function crossPostToChannels(postId: string, slugs: string[]): Prom
       const provider = Object.prototype.hasOwnProperty.call(registry, slug) ? registry[slug] : undefined
       if (linkedUrl || linked?.externalId) {
         result = { slug, success: true, externalUrl: linkedUrl || undefined, externalId: linked?.externalId ?? undefined, alreadyLinked: true }
-      } else if (social?.apiToken && provider) {
+      } else if (social?.apiToken && provider && canCrossPost(social)) {
         result = await provider.post(payload, {
           apiToken: social.apiToken,
           config: (social.config as Record<string, string>) ?? {},

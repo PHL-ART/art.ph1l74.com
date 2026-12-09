@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { CrossPostingDialogButton } from './CrossPostingDialogButton'
 import { DeletePostButton, studioActionClass } from '@/features/admin/ui/DeletePostButton'
 
 import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
@@ -46,7 +46,6 @@ interface Props {
   onScheduledAtChange: (v: string) => void
   onCancelSchedule: () => void
   onRetryDelivery: (slug: string) => void
-  hasConfiguredPlatforms: boolean
   providers: { id: string; name: string; slug: string }[]
   channelMap: Record<string, boolean>
   onChannelsChange: (slugs: string[]) => void
@@ -101,7 +100,6 @@ export function MetadataPanel({
   onCancelSchedule,
   onRetryDelivery,
   providers,
-  hasConfiguredPlatforms,
   channelMap,
   onChannelsChange,
 }: Props) {
@@ -293,28 +291,6 @@ export function MetadataPanel({
           </div>
         )}
 
-        {isPublished ? (
-          <SourceLinksEditor postId={postId} platforms={sourcePlatforms} links={socialLinks} onChange={onSourceLinkChange} />
-        ) : (
-          <section className="flex flex-col gap-2">
-            <h2 className="font-nav text-[10px] font-bold uppercase tracking-widest text-white/60">Кросс-постинг</h2>
-            {providers.length > 0 && (
-              <ComboboxSelect
-                label="Площадки кросс-постинга"
-                placeholder="Выбрать площадки"
-                options={providers.map(provider => ({ id: provider.slug, name: provider.name }))}
-                value={providers.filter(provider => channelMap[provider.slug]).map(provider => provider.slug)}
-                onChange={onChannelsChange}
-              />
-            )}
-            {!hasConfiguredPlatforms && (
-              <Link href="/admin/services" className="text-sm text-white/75 underline underline-offset-4">
-                Настроить площадки
-              </Link>
-            )}
-          </section>
-        )}
-
         <PublicationScheduleControls
           status={status}
           schedule={publicationSchedule}
@@ -335,6 +311,9 @@ export function MetadataPanel({
         {publishError && (
           <p className="font-nav text-[10px]" style={{ color: '#ff5a4a' }}>{publishError}</p>
         )}
+
+        {!isPublished && <CrossPostingDialogButton providers={providers} channels={channelMap} onApply={onChannelsChange} />}
+        <SourceLinksEditor postId={postId} platforms={sourcePlatforms} links={socialLinks} onChange={onSourceLinkChange} />
 
         {/* Draft-only: show "Save Draft" button */}
         {!isPublished && (
@@ -364,7 +343,7 @@ export function MetadataPanel({
           {isPublished
             ? 'Сохранить'
             : scheduledAt
-              ? publicationSchedule ? 'Обновить расписание' : 'Запланировать'
+              ? publicationSchedule ? 'Обновить расписание' : 'Отложить публикацию'
               : publishing
                 ? 'Публикация...'
                 : 'Опубликовать сейчас'}

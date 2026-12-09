@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import { ServiceIcon } from './ServiceIcon'
 import type { SocialLinkPurpose } from '@/generated/prisma'
 import { normalizePublicLink } from '@/shared/lib/publicLink'
 
@@ -17,14 +17,13 @@ export function SocialLinks({ links }: { links: SocialLinkItem[] }) {
   if (publicLinks.length === 0) return null
   return (
     <aside className="mt-12 pt-8 border-t border-hairline">
-      <p className="font-nav uppercase tracking-widest text-[11px] text-caption mb-4">Доступно также в</p>
+      <p className="font-nav uppercase tracking-widest text-[11px] text-caption mb-4">Можно посмотреть и тут</p>
       <ul className="flex flex-wrap gap-3">
         {publicLinks.map(({ id, url, social }) => (
           <li key={id}>
             <a href={url} target="_blank" rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-[4px] border border-hairline text-caption hover:text-text hover:border-text/30 transition-colors min-h-[44px]">
-              {social.iconUrl && <Image src={social.iconUrl} alt="" width={16} height={16} unoptimized />}
-              <span className="font-nav font-semibold uppercase tracking-widest text-[11px]">{social.name}</span>
+              aria-label={social.name} title={social.name} className="inline-flex size-11 items-center justify-center border border-hairline text-caption hover:border-text/30 hover:text-text transition-colors">
+              <ServiceIcon name={social.name} iconUrl={social.iconUrl} />
             </a>
           </li>
         ))}

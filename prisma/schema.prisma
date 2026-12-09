@@ -16,11 +16,6 @@ enum PostStatus {
   PUBLISHED
 }
 
-enum SocialType {
-  CROSS_POSTING
-  AFTER_POSTING
-}
-
 enum SocialLinkPurpose {
   ORIGINAL
   ANNOUNCEMENT
@@ -110,7 +105,7 @@ model Social {
   name      String
   slug      String       @unique
   iconUrl   String?
-  type      SocialType   @default(AFTER_POSTING)
+  crossPostingEnabled Boolean @default(false)
   apiToken  String?
   config    Json?
   createdAt DateTime     @default(now())
