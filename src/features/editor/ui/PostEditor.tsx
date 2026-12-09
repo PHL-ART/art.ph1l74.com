@@ -29,6 +29,7 @@ import { createTag } from '@/features/admin/actions/createTag'
 import type { ComboboxOption } from './ComboboxSelect'
 import { AdminSidebar } from '@/features/admin/ui/AdminSidebar'
 import { EditorToolbar } from './EditorToolbar'
+import { slugify } from '../lib/slugify'
 import { MetadataPanel } from './MetadataPanel'
 import { ImagePickerModal } from './ImagePickerModal'
 import type { PostSourceLink, SourcePlatform } from './SourceLinksEditor'
@@ -234,15 +235,6 @@ const PasteImageUrlExtension = Extension.create({
   },
 })
 
-function slugify(str: string): string {
-  return str
-    .toLowerCase()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .trim()
-}
-
 function localDateTime(iso: string) {
   const date = new Date(iso)
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
@@ -256,6 +248,7 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
 
   const [title, setTitle] = useState(post.title)
   const [slug, setSlug] = useState(post.slug)
+  const slugManuallyEdited = useRef(Boolean(post.title) && post.slug !== slugify(post.title))
   const [isFeatured, setIsFeatured] = useState(post.isFeatured)
   const [selectedCategoryIds, setSelectedCategoryIds] = useState(post.categories.map(c => c.id))
   const [selectedTagIds, setSelectedTagIds] = useState(post.tags.map(t => t.id))
@@ -408,13 +401,28 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
     }
   }
 
-  const handleChannelToggle = (slug: string, enabled: boolean) => {
-    setChannelOverrides(prev => ({ ...prev, [slug]: enabled }))
+  function handleChannelsChange(slugs: string[]) {
+    setChannelOverrides(Object.fromEntries(channelOptions.map(option => [option.slug, slugs.includes(option.slug)])))
+  }
+
+  async function handleSave() {
+    setPublishError(null)
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    try {
+      if (!await doSave()) {
+        setPublishError('Не удалось сохранить пост.')
+      } else if (post.status === 'DRAFT') {
+        router.replace('/admin/dashboard')
+      }
+    } catch {
+      setSaveStatus('unsaved')
+      setPublishError('Не удалось сохранить пост.')
+    }
   }
 
   function handleTitleChange(value: string) {
     setTitle(value)
-    if (!post.title) setSlug(slugify(value))
+    if (!isPublished && !slugManuallyEdited.current) setSlug(slugify(value) || post.slug)
     setSaveStatus('unsaved')
     scheduleAutoSave()
   }
@@ -498,13 +506,13 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
           publishError={publishError}
           scheduledAt={scheduledAt}
           onTitleChange={handleTitleChange}
-          onSlugChange={setSlug}
+          onSlugChange={value => { slugManuallyEdited.current = true; setSlug(value) }}
           onIsFeaturedChange={setIsFeatured}
           onCategoryChange={handleCategoryChange}
           onTagChange={handleTagChange}
           onCreateCategory={handleCreateCategory}
           onCreateTag={handleCreateTag}
-          onSave={doSave}
+          onSave={handleSave}
           onPublish={handlePublish}
           onScheduledAtChange={setDateOverride}
           timeZone={timeZone}
@@ -518,7 +526,7 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
           providers={channelOptions}
           hasConfiguredPlatforms={providers.length > 0}
           channelMap={channelMap}
-          onChannelToggle={handleChannelToggle}
+          onChannelsChange={handleChannelsChange}
         />
       </div>
 

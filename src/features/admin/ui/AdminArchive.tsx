@@ -22,8 +22,17 @@ function CoverThumb({ post, size }: { post: AdminPost; size: number }) {
   )
 }
 
-const COLUMNS = 'minmax(100px, 2fr) minmax(55px, 1fr) minmax(70px, 1fr) auto auto auto'
 const HEADER_CELLS = ['материал', 'раздел', 'дата', 'каналы', 'охват']
+
+function ChannelBadges() {
+  return (
+    <div className="flex gap-1">
+      {['VK', 'TG'].map(channel => (
+        <span key={channel} className="border border-white/20 px-1.5 py-0.5 font-nav text-[10px] font-bold text-white/70">{channel}</span>
+      ))}
+    </div>
+  )
+}
 
 export function AdminArchive({ posts, onSelectPost, selectedPostId, hideTitle, onDeleted }: Props) {
   return (
@@ -37,56 +46,38 @@ export function AdminArchive({ posts, onSelectPost, selectedPostId, hideTitle, o
         </div>
       )}
 
-      {/* Desktop table */}
-      <div className="hidden lg:block" style={{ border: '1px solid rgba(255,255,255,0.1)' }}>
-        <div
-          style={{ display: 'grid', gridTemplateColumns: COLUMNS, gap: 16, padding: '11px 18px', background: 'rgba(255,255,255,0.04)' }}
-          className="font-nav font-bold text-[10px] tracking-[0.08em] uppercase"
-        >
-          {HEADER_CELLS.map(cell => (
-            <div key={cell} style={{ color: 'rgba(255,255,255,0.5)', textAlign: cell === 'охват' ? 'right' : 'left' }}>{cell}</div>
-          ))}
-          <div />
-        </div>
-
-        {posts.map(post => {
-          const date = post.publishedAt
-            ? new Date(post.publishedAt).toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' })
-            : '—'
-          const isSelected = post.id === selectedPostId
-
-          return (
-            <div
-              key={post.id}
-              onClick={() => onSelectPost?.(post.id)}
-              style={{
-                display: 'grid', gridTemplateColumns: COLUMNS, gap: 16, padding: '13px 18px',
-                borderTop: '1px solid rgba(255,255,255,0.07)', alignItems: 'center',
-                cursor: onSelectPost ? 'pointer' : undefined,
-                background: isSelected ? 'rgba(255,59,48,0.06)' : 'transparent',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <CoverThumb post={post} size={38} />
-                <span className="font-display font-bold text-[14px]">{post.title}</span>
-              </div>
-              <div className="font-nav font-bold text-[11px] tracking-[0.05em] uppercase" style={{ color: '#ff5a4a' }}>
-                {post.categories[0]?.name ?? '—'}
-              </div>
-              <div className="font-body font-light text-[14px]" style={{ color: 'rgba(255,255,255,0.7)' }}>{date}</div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                {(['VK', 'TG'] as const).map(ch => (
-                  <span key={ch} className="font-nav font-bold text-[10px]" style={{ color: 'rgba(255,255,255,0.7)', border: '1px solid rgba(255,255,255,0.18)', padding: '3px 7px' }}>{ch}</span>
-                ))}
-              </div>
-              <div className="font-display font-bold text-[14px]" style={{ textAlign: 'right', color: 'rgba(255,255,255,0.5)' }}>
-                {post.viewCount.toLocaleString('ru')}
-              </div>
-
-              <DeletePostButton postId={post.id} title={post.title} onDeleted={onDeleted} className="text-xs" />
-            </div>
-          )
-        })}
+      <div className="hidden overflow-x-auto border border-white/10 lg:block">
+        <table className="w-full border-collapse text-left">
+          <thead className="bg-white/[0.04] font-nav text-[10px] font-bold uppercase tracking-wider text-white/55">
+            <tr>
+              {HEADER_CELLS.map(cell => (
+                <th scope="col" key={cell} className={`px-2 py-3 first:pl-4 ${cell === 'охват' ? 'text-right' : ''}`}>{cell}</th>
+              ))}
+              <th scope="col" className="w-[84px]"><span className="sr-only">Действия</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {posts.map(post => (
+              <tr key={post.id} onClick={() => onSelectPost?.(post.id)}
+                className={`border-t border-white/[0.07] ${onSelectPost ? 'cursor-pointer hover:bg-white/[0.03]' : ''} ${selectedPostId === post.id ? 'bg-[#ff3b30]/10' : ''}`}>
+                <td className="py-3 pl-4 pr-2">
+                  <div className="flex items-center gap-3">
+                    <CoverThumb post={post} size={38} />
+                    <button type="button" className="text-left font-display text-sm font-bold" onClick={event => {
+                      event.stopPropagation()
+                      onSelectPost?.(post.id)
+                    }}>{post.title || 'Без названия'}</button>
+                  </div>
+                </td>
+                <td className="px-2 font-nav text-[11px] font-bold uppercase text-[#ff3b30]">{post.categories[0]?.name ?? '—'}</td>
+                <td className="px-2 text-sm text-white/70">{post.publishedAt ? new Date(post.publishedAt).toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'}</td>
+                <td className="px-2"><ChannelBadges /></td>
+                <td className="px-2 text-right text-sm tabular-nums text-white/60">{post.viewCount.toLocaleString('ru')}</td>
+                <td className="pr-3"><DeletePostButton inline postId={post.id} title={post.title} onDeleted={onDeleted} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
       {/* Mobile list */}
@@ -117,12 +108,8 @@ export function AdminArchive({ posts, onSelectPost, selectedPostId, hideTitle, o
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5, flexShrink: 0 }}>
                 <span className="font-display font-bold text-[13px]" style={{ color: 'rgba(255,255,255,0.5)' }}>{post.viewCount.toLocaleString('ru')}</span>
-                <div style={{ display: 'flex', gap: 4 }}>
-                  {(['VK', 'TG'] as const).map(ch => (
-                    <span key={ch} className="font-nav font-bold text-[9px]" style={{ color: 'rgba(255,255,255,0.7)', border: '1px solid rgba(255,255,255,0.18)', padding: '2px 6px' }}>{ch}</span>
-                  ))}
-                </div>
-                <DeletePostButton postId={post.id} title={post.title} onDeleted={onDeleted} className="text-xs" />
+                <ChannelBadges />
+                <DeletePostButton postId={post.id} title={post.title} onDeleted={onDeleted} inline />
               </div>
             </div>
           )

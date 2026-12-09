@@ -2,6 +2,7 @@
 
 import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
+import { ConfirmDeleteDialog } from '@/shared/ui/ConfirmDeleteDialog'
 import { useState } from 'react'
 import { deleteMedia } from '@/features/media/actions/deleteMedia'
 import { uploadToS3 } from '@/features/media/lib/uploadToS3'
@@ -24,6 +25,7 @@ interface Props {
 }
 
 export function MediaSidebar({ file, onClose, onDeleted, onReplaced }: Props) {
+  const [confirmId, setConfirmId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [replacing, setReplacing] = useState(false)
@@ -36,13 +38,17 @@ export function MediaSidebar({ file, onClose, onDeleted, onReplaced }: Props) {
   async function handleDelete() {
     setDeleting(true)
     setDeleteError(null)
-    const result = await deleteMedia(file!.id)
-    setDeleting(false)
-    if (result.success) {
-      onDeleted()
-      onClose()
-    } else {
-      setDeleteError(result.error ?? 'Ошибка')
+    try {
+      const result = await deleteMedia(file!.id)
+      if (result.success) {
+        setConfirmId(null)
+        onDeleted()
+        onClose()
+      } else setDeleteError(result.error ?? 'Не удалось удалить файл')
+    } catch {
+      setDeleteError('Не удалось удалить файл')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -212,17 +218,8 @@ export function MediaSidebar({ file, onClose, onDeleted, onReplaced }: Props) {
           />
         </label>
 
-        {deleteError && (
-          <div
-            className="font-body font-light text-xs"
-            style={{ color: '#ff5a4a' }}
-          >
-            {deleteError}
-          </div>
-        )}
-
         <button
-          onClick={handleDelete}
+          onClick={() => { setDeleteError(null); setConfirmId(file.id) }}
           disabled={deleting}
           className="font-nav font-bold text-[11px] tracking-[0.05em] uppercase"
           style={{
@@ -237,6 +234,10 @@ export function MediaSidebar({ file, onClose, onDeleted, onReplaced }: Props) {
         >
           {deleting ? 'Удаление...' : 'Удалить'}
         </button>
+        {confirmId === file.id && (
+          <ConfirmDeleteDialog title="Удалить файл?" description={`«${file.filename}» будет удалён из медиатеки. Это действие нельзя отменить.`}
+            pending={deleting} error={deleteError ?? undefined} onCancel={() => setConfirmId(null)} onConfirm={handleDelete} />
+        )}
       </div>
     </div>
   )

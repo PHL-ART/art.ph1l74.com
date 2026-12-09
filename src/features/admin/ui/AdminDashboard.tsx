@@ -118,6 +118,17 @@ export function AdminDashboard() {
     dispatch(setSelectedPostId(id === selectedPostId ? null : id))
   }
 
+  useEffect(() => {
+    if (!selectedPostId || currentView !== 'overview') return
+    function clearOutside(event: PointerEvent) {
+      if (!(event.target instanceof Element) || event.target.closest('[data-calendar-post], [data-calendar-panel]')) return
+      dispatch(setSelectedPostId(null))
+      setPublishResults(null)
+    }
+    document.addEventListener('pointerdown', clearOutside)
+    return () => document.removeEventListener('pointerdown', clearOutside)
+  }, [selectedPostId, currentView, dispatch])
+
   function handleNavigate(year: number, month: number) {
     dispatch(setMonth({ year, month }))
     dispatch(setSelectedPostId(null))
@@ -144,7 +155,6 @@ export function AdminDashboard() {
               {/* Calendar + cross-posting panel */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 360px', gap: 22, alignItems: 'start' }}>
                 <AdminCalendar
-                  onDeleted={handleDeleted}
                   posts={calendarPosts}
                   year={currentYear}
                   month={currentMonth}
@@ -166,7 +176,7 @@ export function AdminDashboard() {
               </div>
 
               {/* Drafts + Archive — equal-width two columns */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 22, alignItems: 'start' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 22, alignItems: 'start' }}>
                 <DraftsTable
                   posts={draftPosts}
                   selectedPostId={selectedPostId}
@@ -188,7 +198,6 @@ export function AdminDashboard() {
         {/* Mobile body */}
         <div className="flex lg:hidden flex-col gap-6 px-5 py-5" style={{ paddingBottom: 96 }}>
           <AdminCalendar
-            onDeleted={handleDeleted}
             posts={calendarPosts}
             year={currentYear}
             month={currentMonth}
@@ -198,7 +207,6 @@ export function AdminDashboard() {
             isLoading={isLoading}
           />
           <AdminAgenda
-            onDeleted={handleDeleted}
             posts={calendarPosts}
             selectedPostId={selectedPostId}
             onSelectPost={handleSelectPost}

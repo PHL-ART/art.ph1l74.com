@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { ComboboxSelect } from './ComboboxSelect'
+import { ConfirmDeleteDialog } from '@/shared/ui/ConfirmDeleteDialog'
 import { savePostSocialLink } from '@/features/admin/actions/savePostSocialLink'
 
 export interface SourcePlatform {
@@ -22,11 +24,9 @@ export function SourceLinksEditor({ postId, platforms, links, onChange }: {
   links: PostSourceLink[]
   onChange?: () => void
 }) {
-  const [selectedId, setSelectedId] = useState('')
+  const [selectedIds, setSelectedIds] = useState(() => links.filter(link => link.url).map(link => link.socialId))
   const [saved, setSaved] = useState(links)
   useEffect(() => setSaved(links), [links])
-  const platform = platforms.find(item => item.id === selectedId)
-  const current = saved.find(link => link.socialId === selectedId && link.url)
 
   if (!platforms.length) {
     return (
@@ -38,23 +38,15 @@ export function SourceLinksEditor({ postId, platforms, links, onChange }: {
 
   return (
     <section className="flex flex-col gap-2">
-      <label className="font-nav text-[10px] font-bold uppercase tracking-widest text-white/60" htmlFor="source-platform">
-        Ссылки на публикации
-      </label>
-      <select id="source-platform" value={selectedId} className={fieldClass} onChange={event => setSelectedId(event.target.value)}>
-        <option value="">Выбрать площадку</option>
-        {platforms.map(item => (
-          <option value={item.id} key={item.id}>
-            {item.name}{saved.some(link => link.socialId === item.id && link.url) ? ' · есть ссылка' : ''}
-          </option>
-        ))}
-      </select>
-      {platform && (
+      <h2 className="font-nav text-[10px] font-bold uppercase tracking-widest text-white/60">Афтер-постинг</h2>
+      <ComboboxSelect label="Площадки афтер-постинга" placeholder="Выбрать площадки"
+        options={platforms} value={selectedIds} onChange={setSelectedIds} />
+      {platforms.filter(platform => selectedIds.includes(platform.id)).map(platform => (
         <LinkForm
           key={platform.id}
           postId={postId}
           platform={platform}
-          link={current}
+          link={saved.find(link => link.socialId === platform.id && link.url)}
           onSaved={url => {
             setSaved(previous => {
               const otherLinks = previous.filter(link => link.socialId !== platform.id)
@@ -63,7 +55,7 @@ export function SourceLinksEditor({ postId, platforms, links, onChange }: {
             onChange?.()
           }}
         />
-      )}
+      ))}
     </section>
   )
 }
@@ -76,6 +68,7 @@ function LinkForm({ postId, platform, link, onSaved }: {
 }) {
   const [draft, setDraft] = useState<string | null>(null)
   const url = draft ?? link?.url ?? ''
+  const [confirming, setConfirming] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -90,6 +83,7 @@ function LinkForm({ postId, platform, link, onSaved }: {
         setError(result.error)
         return
       }
+      setConfirming(false)
       onSaved(result.url)
       setDraft(null)
       setNotice(result.url ? 'Ссылка сохранена' : 'Ссылка удалена')
@@ -107,10 +101,14 @@ function LinkForm({ postId, platform, link, onSaved }: {
           type="url" required placeholder="https://…" value={url} onChange={event => setDraft(event.target.value)} />
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={buttonClass} disabled={!url.trim()}>Сохранить</button>
-          {link && <button type="button" className={buttonClass} onClick={() => void save(null)}>Удалить</button>}
+          {link && <button type="button" className={buttonClass} onClick={() => { setError(''); setConfirming(true) }}>Удалить</button>}
         </div>
       </fieldset>
-      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+      {confirming && (
+        <ConfirmDeleteDialog title="Удалить ссылку?" description={`Ссылка на публикацию в ${platform.name} исчезнет со страницы поста.`}
+          pending={pending} error={error} onCancel={() => { setConfirming(false); setError('') }} onConfirm={() => void save(null)} />
+      )}
+      {!confirming && error && <p role="alert" className="text-sm text-red-400">{error}</p>}
       {notice && <p role="status" className="text-sm text-white/65">{notice}</p>}
     </form>
   )

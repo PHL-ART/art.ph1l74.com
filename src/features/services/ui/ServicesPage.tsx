@@ -1,5 +1,6 @@
 'use client'
 
+import { ConfirmDeleteDialog } from '@/shared/ui/ConfirmDeleteDialog'
 import { useCallback, useEffect, useState } from 'react'
 import { AdminSidebar } from '@/features/admin/ui/AdminSidebar'
 import { CrossPostingBlock } from './CrossPostingBlock'
@@ -48,9 +49,31 @@ export function ServicesPage() {
     fetchAll()
   }
 
-  async function handleDelete(id: string) {
-    await fetch(`/api/admin/services/${id}`, { method: 'DELETE' })
-    fetchAll()
+  const [serviceToDelete, setServiceToDelete] = useState<{ id: string; name: string } | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+
+  async function requestDelete(id: string) {
+    const service = [...crossServices, ...afterServices].find(item => item.id === id)
+    if (!service) return
+    setDeleteError('')
+    setServiceToDelete(service)
+  }
+
+  async function handleDelete() {
+    if (!serviceToDelete) return
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      const response = await fetch(`/api/admin/services/${serviceToDelete.id}`, { method: 'DELETE' })
+      if (!response.ok) throw new Error('Failed to delete service')
+      setServiceToDelete(null)
+      void fetchAll()
+    } catch {
+      setDeleteError('Не удалось удалить площадку.')
+    } finally {
+      setDeleting(false)
+    }
   }
 
   return (
@@ -80,15 +103,19 @@ export function ServicesPage() {
           <CrossPostingBlock
             services={crossServices}
             onAdd={handleAddCross}
-            onDelete={handleDelete}
+            onDelete={requestDelete}
           />
           <AfterPostingBlock
             services={afterServices}
             onAdd={handleAddAfter}
-            onDelete={handleDelete}
+            onDelete={requestDelete}
           />
         </div>
       </div>
+      {serviceToDelete && (
+        <ConfirmDeleteDialog title="Удалить площадку?" description={`«${serviceToDelete.name}» будет удалена из настроек студии.`}
+          pending={deleting} error={deleteError} onCancel={() => setServiceToDelete(null)} onConfirm={handleDelete} />
+      )}
     </div>
   )
 }
