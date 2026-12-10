@@ -16,7 +16,7 @@ export function SocialLinks({ links }: { links: SocialLinkItem[] }) {
   })
   if (publicLinks.length === 0) return null
   return (
-    <aside className="mt-12 pt-8 border-t border-hairline">
+    <aside className="mt-12 pb-12 pt-8 border-t border-hairline">
       <p className="font-nav uppercase tracking-widest text-[11px] text-caption mb-4">Можно посмотреть и тут</p>
       <ul className="flex flex-wrap gap-3">
         {publicLinks.map(({ id, url, social }) => (

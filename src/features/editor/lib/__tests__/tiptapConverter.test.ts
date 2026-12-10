@@ -146,3 +146,21 @@ describe('tiptapJsonToBlocks', () => {
     expect(tiptapJsonToBlocks({ type: 'doc', content: [] }).blocks).toEqual([])
   })
 })
+it('preserves imported lists, code, links and photo captions on editor save', () => {
+  const { blocks } = tiptapJsonToBlocks({
+    type: 'doc',
+    content: [
+      { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [
+        { type: 'text', text: 'Оригинал', marks: [{ type: 'link', attrs: { href: 'https://example.test/1' } }] },
+      ] }] }] },
+      { type: 'codeBlock', content: [{ type: 'text', text: 'a < b\nreturn a' }] },
+      { type: 'image', attrs: { 'data-key': 'media/a.jpg', alt: 'Кадр', 'data-caption': 'Подпись' } },
+    ],
+  })
+  expect(blocks).toEqual([
+    { type: 'text', isLead: false, html: '<ul><li><p><a href="https://example.test/1">Оригинал</a></p></li></ul>' },
+    { type: 'text', isLead: false, html: '<pre><code>a &lt; b\nreturn a</code></pre>' },
+    { type: 'image', key: 'media/a.jpg', alt: 'Кадр', caption: 'Подпись' },
+  ])
+  expect(blocksToHtml({ blocks })).toContain('data-caption="Подпись"')
+})

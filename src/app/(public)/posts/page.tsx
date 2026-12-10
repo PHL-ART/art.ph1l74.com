@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 import type { Metadata } from 'next'
 import { getAllPosts } from '@/entities/post/queries'
 import { PostsInfiniteGrid } from '@/features/posts/ui/PostsInfiniteGrid'
+import { getMediaBaseUrl } from '@/shared/lib/getPostUrl'
 
 export const revalidate = 60
 
@@ -38,7 +39,7 @@ export default async function PostsPage() {
       </div>
 
       {posts.length > 0 ? (
-        <PostsInfiniteGrid initialPosts={posts} initialHasMore={hasMore} />
+        <PostsInfiniteGrid initialPosts={posts} initialHasMore={hasMore} mediaBase={getMediaBaseUrl()} />
       ) : (
         <p
           className="font-nav font-medium text-[13px] tracking-[0.06em] uppercase text-center"

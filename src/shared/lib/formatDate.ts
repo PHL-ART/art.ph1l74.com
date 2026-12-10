@@ -1,6 +1,14 @@
+const publicationDateFormat = new Intl.DateTimeFormat('ru', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Europe/Moscow',
+})
+
 export function formatDate(date: Date | string | null | undefined): string | null {
   if (!date) return null
-  const d = new Date(date)
-  const dayMonth = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long' }).format(d)
-  return `${dayMonth} ${d.getFullYear()}`
+  return publicationDateFormat.formatToParts(new Date(date))
+    .filter(part => part.type === 'day' || part.type === 'month' || part.type === 'year')
+    .map(part => part.value)
+    .join(' ')
 }

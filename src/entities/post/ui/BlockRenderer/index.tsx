@@ -11,7 +11,7 @@ import { getPostUrl } from '@/shared/lib/getPostUrl'
 import type { GalleryPhoto } from '@/shared/lib/mediaImageProps'
 import { normalizePublicLink } from '@/shared/lib/publicLink'
 
-type AnyBlock = Block | { type: 'image'; key: string; alt?: string }
+type AnyBlock = Block | { type: 'image'; key: string; alt?: string; caption?: string }
 
 export function BlockRenderer({ blocks }: { blocks: AnyBlock[] }) {
   const photos: GalleryPhoto[] = []
@@ -33,7 +33,7 @@ export function BlockRenderer({ blocks }: { blocks: AnyBlock[] }) {
       case 'photo':
       case 'image':
       case 'panorama': {
-        const photo = block.type === 'image' ? addPhoto(block.key, block.alt) : addPhoto(block.s3Key, block.caption)
+        const photo = block.type === 'image' ? addPhoto(block.key, block.caption ?? block.alt) : addPhoto(block.s3Key, block.caption)
         if (!photo) return null
         const Picture = block.type === 'panorama' ? PanoramaBlock : PhotoBlock
         return <Picture key={i} index={index} photo={photo} />
