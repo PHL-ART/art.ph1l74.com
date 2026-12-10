@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { MediaCard } from '@/shared/ui'
 import { CARD_GRADIENTS } from '@/shared/lib/gradients'
+import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import type { PostPreview } from '@/entities/post/types'
 
 // API returns publishedAt as an ISO string, not a Date object
@@ -11,9 +12,10 @@ type ApiPost = Omit<PostPreview, 'publishedAt'> & { publishedAt: string | null }
 interface Props {
   initialPosts: PostPreview[]
   initialHasMore: boolean
+  mediaBase: string
 }
 
-export function PostsInfiniteGrid({ initialPosts, initialHasMore }: Props) {
+export function PostsInfiniteGrid({ initialPosts, initialHasMore, mediaBase }: Props) {
   const [posts, setPosts] = useState<PostPreview[]>(initialPosts)
   const [page, setPage] = useState(2)
   const [isLoading, setIsLoading] = useState(false)
@@ -71,7 +73,7 @@ export function PostsInfiniteGrid({ initialPosts, initialHasMore }: Props) {
             key={post.id}
             title={post.title}
             slug={post.slug}
-            coverImageKey={post.coverImageKey}
+            coverImageKey={post.coverImageKey ? getMediaUrl(post.coverImageKey, mediaBase) : null}
             publishedAt={post.publishedAt}
             categories={post.categories}
             tags={post.tags}

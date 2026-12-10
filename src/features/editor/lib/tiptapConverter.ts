@@ -1,14 +1,15 @@
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
+import { normalizePublicLink } from '@/shared/lib/publicLink'
 
 export type Block =
   | { type: 'text'; html: string; isLead: boolean }
   | { type: 'heading'; level: 2 | 3; text: string }
-  | { type: 'image'; key: string; alt?: string }
+  | { type: 'image'; key: string; alt?: string; caption?: string }
 
 export interface TiptapTextNode {
   type: 'text'
   text: string
-  marks?: { type: string }[]
+  marks?: { type: string; attrs?: Record<string, unknown> }[]
 }
 
 export interface TiptapNode {
@@ -16,7 +17,7 @@ export interface TiptapNode {
   attrs?: Record<string, unknown>
   content?: TiptapNode[]
   text?: string
-  marks?: { type: string }[]
+  marks?: { type: string; attrs?: Record<string, unknown> }[]
 }
 
 export interface TiptapDoc {
@@ -31,14 +32,38 @@ function escapeHtml(str: string): string {
 function inlineNodesToHtml(nodes: TiptapNode[]): string {
   return nodes
     .map(n => {
+      if (n.type === 'hardBreak') return '<br>'
       if (n.type !== 'text') return ''
       let text = escapeHtml(n.text ?? '')
       // Apply italic first, then bold — so the output is <strong><em>text</em></strong>
       if (n.marks?.some(m => m.type === 'italic')) text = `<em>${text}</em>`
       if (n.marks?.some(m => m.type === 'bold')) text = `<strong>${text}</strong>`
+      if (n.marks?.some(m => m.type === 'strike')) text = `<s>${text}</s>`
+      if (n.marks?.some(m => m.type === 'underline')) text = `<u>${text}</u>`
+      if (n.marks?.some(m => m.type === 'code')) text = `<code>${text}</code>`
+      const href = n.marks?.find(mark => mark.type === 'link')?.attrs?.href
+      const url = typeof href === 'string' ? normalizePublicLink(href) : null
+      if (url) text = `<a href="${escapeHtml(url)}">${text}</a>`
       return text
     })
     .join('')
+}
+
+function structuredHtml(node: TiptapNode): string {
+  const children = node.content ?? []
+  switch (node.type) {
+    case 'paragraph': return `<p>${inlineNodesToHtml(children)}</p>`
+    case 'codeBlock': return `<pre><code>${escapeHtml(children.map(child => child.text ?? '').join(''))}</code></pre>`
+    case 'blockquote': return `<blockquote>${children.map(structuredHtml).join('')}</blockquote>`
+    case 'listItem': return `<li>${children.map(structuredHtml).join('')}</li>`
+    case 'bulletList': return `<ul>${children.map(structuredHtml).join('')}</ul>`
+    case 'orderedList': {
+      const start = Number(node.attrs?.start ?? 1)
+      const attribute = Number.isSafeInteger(start) && start !== 1 ? ` start="${start}"` : ''
+      return `<ol${attribute}>${children.map(structuredHtml).join('')}</ol>`
+    }
+    default: return ''
+  }
 }
 
 // Security note: blocksToHtml output is fed to TipTap's setContent() (admin-only editor).
@@ -60,7 +85,8 @@ export function blocksToHtml(body: { blocks: Block[] }, mediaBase = ''): string 
       if (block.type === 'image') {
         const src = getMediaUrl(block.key, mediaBase)
         const alt = block.alt ? ` alt="${escapeHtml(block.alt)}"` : ''
-        return `<img src="${escapeHtml(src)}" data-key="${escapeHtml(block.key)}"${alt} />`
+        const caption = block.caption ? ` data-caption="${escapeHtml(block.caption)}"` : ''
+        return `<img src="${escapeHtml(src)}" data-key="${escapeHtml(block.key)}"${alt}${caption} />`
       }
       return ''
     })
@@ -82,15 +108,15 @@ export function tiptapJsonToBlocks(doc: TiptapDoc): { blocks: Block[] } {
     }
     if (node.type === 'image') {
       const key = (node.attrs?.['data-key'] as string) ?? ''
-      return [{ type: 'image' as const, key }]
+      const alt = node.attrs?.alt
+      const caption = node.attrs?.['data-caption']
+      return [{ type: 'image' as const, key,
+        ...(typeof alt === 'string' && alt ? { alt } : {}),
+        ...(typeof caption === 'string' && caption ? { caption } : {}),
+      }]
     }
-    if (node.type === 'blockquote') {
-      const inner = (node.content ?? [])
-        .map(n => `<p>${inlineNodesToHtml(n.content ?? [])}</p>`)
-        .join('')
-      return [{ type: 'text' as const, html: `<blockquote>${inner}</blockquote>`, isLead: false }]
-    }
-    return []
+    const html = structuredHtml(node)
+    return html ? [{ type: 'text' as const, html, isLead: false }] : []
   })
   return { blocks }
 }

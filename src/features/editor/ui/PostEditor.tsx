@@ -77,6 +77,7 @@ const ImageWithKey = Image.extend({
     return {
       ...this.parent?.(),
       'data-key': { default: null },
+      'data-caption': { default: null },
     }
   },
 })

@@ -7,6 +7,7 @@ import { getPostBySlug } from '@/entities/post/queries'
 import { BlockRenderer } from '@/entities/post/ui/BlockRenderer'
 import { ReadingProgress, SocialLinks } from '@/shared/ui'
 import { getPostUrl } from '@/shared/lib/getPostUrl'
+import { formatDate } from '@/shared/lib/formatDate'
 import { extractLead } from '@/shared/lib/extractLead'
 import { CategoryChips } from '@/shared/ui/CategoryChips'
 import { MetaRow } from '@/shared/ui/MetaRow'
@@ -60,13 +61,7 @@ export default async function PostPage({ params }: Props) {
   const post = await getPostBySlug(params.postSlug)
   if (!post) notFound()
 
-  const date = post.publishedAt
-    ? (() => {
-        const d = new Date(post.publishedAt)
-        const dm = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long' }).format(d)
-        return `${dm} ${d.getFullYear()}`
-      })()
-    : null
+  const date = formatDate(post.publishedAt)
 
   return (
     <>
