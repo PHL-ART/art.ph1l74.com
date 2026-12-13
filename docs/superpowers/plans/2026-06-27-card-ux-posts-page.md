@@ -1,5 +1,7 @@
 # Card UX & /posts Page Implementation Plan
 
+> **История проекта.** План первого этапа для карточек и списка материалов. Актуальные визуальные правила находятся в [DESIGN.md](../../../DESIGN.md), состояние реализации указано в [карте проекта](../../../AGENTS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Fix card clickability, improve tag/category UX, add hover chip animation, and build an infinite-scroll /posts page.

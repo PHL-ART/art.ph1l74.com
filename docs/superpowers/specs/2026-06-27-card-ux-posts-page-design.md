@@ -1,5 +1,7 @@
 # Card UX & /posts Page — Design Spec
 
+> **История проекта.** Спецификация первого этапа для карточек и списка материалов. Актуальные визуальные правила находятся в [DESIGN.md](../../../DESIGN.md), состояние реализации указано в [карте проекта](../../../AGENTS.md).
+
 **Date:** 2026-06-27
 **Scope:** UX fixes for MediaCard, Hero, category/tag chips, and new /posts infinite-scroll page.
 

@@ -1,5 +1,7 @@
 # Admin Dashboard Implementation Plan
 
+> **История проекта.** План первого этапа студии. Актуальные визуальные правила находятся в [DESIGN.md](../../../DESIGN.md), состояние реализации указано в [карте проекта](../../../AGENTS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Implement a protected admin dashboard at `/admin/dashboard` — calendar of publications, cross-posting panel, archive, and a server action that publishes a post to the public site.
