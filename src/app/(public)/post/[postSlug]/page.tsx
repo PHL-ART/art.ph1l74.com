@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
+import { Literata } from 'next/font/google'
 import Image from 'next/image'
 import { getPostBySlug } from '@/entities/post/queries'
 import { BlockRenderer } from '@/entities/post/ui/BlockRenderer'
@@ -14,6 +15,15 @@ import { MetaRow } from '@/shared/ui/MetaRow'
 import { ViewCounter } from './ViewCounter'
 
 export const revalidate = 300
+
+const literata = Literata({
+  subsets: ['latin', 'cyrillic'],
+  style: ['normal', 'italic'],
+  display: 'swap',
+  variable: '--font-article',
+  adjustFontFallback: false,
+  fallback: ['Georgia', 'serif'],
+})
 
 interface Props {
   params: { postSlug: string }
@@ -68,7 +78,7 @@ export default async function PostPage({ params }: Props) {
       <ReadingProgress />
       <ViewCounter postSlug={params.postSlug} />
 
-      <article>
+      <article className={literata.variable}>
         {/* ── Герой с обложкой (только если есть coverImageKey) ────── */}
         {post.coverImageKey && (
           <div
@@ -91,7 +101,7 @@ export default async function PostPage({ params }: Props) {
         )}
 
         {/* ── Шапка поста ─────────────────────────────────────────── */}
-        <div className="mx-auto" style={{ maxWidth: '740px', padding: '0 44px' }}>
+        <div className="mx-auto max-w-[48rem] px-5 pb-12 md:px-10 md:pb-16">
           <header style={{ marginTop: post.coverImageKey ? '-32px' : '48px', position: 'relative', zIndex: 1 }}>
             <CategoryChips
               categories={post.categories}

@@ -148,91 +148,40 @@ export function AdminDashboard() {
         {overviewError && <p role="alert" className="mx-5 mt-4 text-sm text-red-400">Календарь и архив. {overviewError}</p>}
         {draftsError && <p role="alert" className="mx-5 mt-4 text-sm text-red-400">Черновики. {draftsError}</p>}
 
-        {/* Desktop body */}
-        <div className="hidden lg:flex flex-col flex-1 gap-5 overflow-auto">
-          {currentView === 'overview' ? (
-            <div style={{ padding: '24px 30px', display: 'flex', flexDirection: 'column', gap: 22 }}>
-              {/* Calendar + cross-posting panel */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 360px', gap: 22, alignItems: 'start' }}>
-                <AdminCalendar
-                  posts={calendarPosts}
-                  year={currentYear}
-                  month={currentMonth}
-                  selectedPostId={selectedPostId}
-                  onSelectPost={handleSelectPost}
-                  onNavigate={handleNavigate}
-                  isLoading={isLoading}
-                />
-                <CrossPostingPanel
-                  onDeleted={handleDeleted}
-                  post={selectedPost}
-                  providers={crossProviders}
-                  channels={channels}
-                  onToggle={handleToggleChannel}
-                  onPublish={handlePublish}
-                  isPublishing={isPublishing}
-                  publishResults={publishResults}
-                />
+        {currentView === 'overview' ? (
+          <>
+            <div className="hidden flex-col gap-[22px] px-[30px] py-6 lg:flex">
+              <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-[22px]">
+                <AdminCalendar posts={calendarPosts} year={currentYear} month={currentMonth}
+                  selectedPostId={selectedPostId} onSelectPost={handleSelectPost} onNavigate={handleNavigate} isLoading={isLoading} />
+                <CrossPostingPanel post={selectedPost} providers={crossProviders} channels={channels}
+                  onToggle={handleToggleChannel} onPublish={handlePublish} onDeleted={handleDeleted}
+                  isPublishing={isPublishing} publishResults={publishResults} />
               </div>
-
-              {/* Drafts + Archive — equal-width two columns */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 22, alignItems: 'start' }}>
-                <DraftsTable
-                  posts={draftPosts}
-                  selectedPostId={selectedPostId}
-                  onSelectPost={id => router.push(`/admin/post/${id}`)}
-                  onDeleted={fetchDrafts}
-                />
-                <AdminArchive
-                  onDeleted={handleDeleted}
-                  posts={archivePosts}
-                  onSelectPost={id => router.push(`/admin/post/${id}`)}
-                />
+              <div className="grid grid-cols-2 items-start gap-[22px]">
+                <DraftsTable posts={draftPosts} selectedPostId={selectedPostId}
+                  onSelectPost={id => router.push(`/admin/post/${id}`)} onDeleted={fetchDrafts} />
+                <AdminArchive posts={archivePosts} onDeleted={handleDeleted}
+                  onSelectPost={id => router.push(`/admin/post/${id}`)} />
               </div>
             </div>
-          ) : (
-            <ArchiveView selectedPostId={selectedPostId} onSelectPost={handleSelectPost} />
-          )}
-        </div>
-
-        {/* Mobile body */}
-        <div className="flex lg:hidden flex-col gap-6 px-5 py-5" style={{ paddingBottom: 96 }}>
-          <AdminCalendar
-            posts={calendarPosts}
-            year={currentYear}
-            month={currentMonth}
-            selectedPostId={selectedPostId}
-            onSelectPost={handleSelectPost}
-            onNavigate={handleNavigate}
-            isLoading={isLoading}
-          />
-          <AdminAgenda
-            posts={calendarPosts}
-            selectedPostId={selectedPostId}
-            onSelectPost={handleSelectPost}
-          />
-          <CrossPostingPanel
-            onDeleted={handleDeleted}
-            post={selectedPost}
-            providers={crossProviders}
-            channels={channels}
-            onToggle={handleToggleChannel}
-            onPublish={handlePublish}
-            isPublishing={isPublishing}
-            publishResults={publishResults}
-          />
-          <DraftsTable
-            posts={draftPosts}
-            selectedPostId={selectedPostId}
-            onSelectPost={id => router.push(`/admin/post/${id}`)}
-            onDeleted={fetchDrafts}
-          />
-          <AdminArchive
-            onDeleted={handleDeleted}
-            posts={archivePosts}
-            onSelectPost={id => router.push(`/admin/post/${id}`)}
-          />
-        </div>
+            <div className="flex flex-col gap-6 px-5 pb-24 pt-5 lg:hidden">
+              <AdminCalendar posts={calendarPosts} year={currentYear} month={currentMonth}
+                selectedPostId={selectedPostId} onSelectPost={handleSelectPost} onNavigate={handleNavigate} isLoading={isLoading} />
+              <AdminAgenda posts={calendarPosts} selectedPostId={selectedPostId} onSelectPost={handleSelectPost} />
+              <CrossPostingPanel post={selectedPost} providers={crossProviders} channels={channels}
+                onToggle={handleToggleChannel} onPublish={handlePublish} onDeleted={handleDeleted}
+                isPublishing={isPublishing} publishResults={publishResults} />
+              <DraftsTable posts={draftPosts} selectedPostId={selectedPostId}
+                onSelectPost={id => router.push(`/admin/post/${id}`)} onDeleted={fetchDrafts} />
+              <AdminArchive posts={archivePosts} onDeleted={handleDeleted}
+                onSelectPost={id => router.push(`/admin/post/${id}`)} />
+            </div>
+          </>
+        ) : (
+          <ArchiveView selectedPostId={selectedPostId} onSelectPost={handleSelectPost} onDeleted={handleDeleted}
+            onBulkUpdated={() => { void fetchOverview() }} />
+        )}
 
         <AdminBottomNav />
       </div>

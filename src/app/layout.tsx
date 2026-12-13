@@ -11,7 +11,7 @@ const manrope = Manrope({
 
 const jost = Jost({
   subsets: ['latin', 'cyrillic'],
-  weight: ['200', '300'],
+  weight: ['200', '300', '400', '700'],
   variable: '--font-body',
 })
 

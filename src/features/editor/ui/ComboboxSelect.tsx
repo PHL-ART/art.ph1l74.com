@@ -14,6 +14,8 @@ interface Props {
   onCreateNew?: (name: string) => Promise<ComboboxOption>
   placeholder?: string
   label?: string
+  multiple?: boolean
+  disabled?: boolean
 }
 
 export function ComboboxSelect({
@@ -22,6 +24,8 @@ export function ComboboxSelect({
   options,
   onCreateNew,
   label,
+  multiple = true,
+  disabled = false,
   placeholder = 'Поиск или создать...',
 }: Props) {
   const [input, setInput] = useState('')
@@ -57,9 +61,10 @@ export function ComboboxSelect({
 
   function select(opt: ComboboxOption) {
     if (value.includes(opt.id)) return
-    onChange([...value, opt.id])
+    onChange(multiple ? [...value, opt.id] : [opt.id])
     setInput('')
     inputRef.current?.focus()
+    if (!multiple) setOpen(false)
   }
 
   function remove(id: string) {
@@ -73,13 +78,14 @@ export function ComboboxSelect({
     try {
       if (!onCreateNew) return
       const created = await onCreateNew(name)
-      onChange([...value, created.id])
+      onChange(multiple ? [...value, created.id] : [created.id])
       setInput('')
     } catch (err) {
       console.error('[ComboboxSelect] create failed', err)
     } finally {
       setCreating(false)
       inputRef.current?.focus()
+      if (!multiple) setOpen(false)
     }
   }
 
@@ -87,10 +93,12 @@ export function ComboboxSelect({
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault()
+        setOpen(true)
         setFocusedIdx(i => Math.min(i + 1, total - 1))
         break
       case 'ArrowUp':
         e.preventDefault()
+        setOpen(true)
         setFocusedIdx(i => Math.max(i - 1, 0))
         break
       case 'Enter':
@@ -110,7 +118,7 @@ export function ComboboxSelect({
     }
   }
 
-  const dropdownVisible = open && total > 0
+  const dropdownVisible = !disabled && open && total > 0
 
   return (
     <div ref={containerRef} style={{ position: 'relative' }}>
@@ -138,7 +146,7 @@ export function ComboboxSelect({
             }}
           >
             {opt.name}
-            <button type="button" aria-label={`Убрать ${opt.name}`}
+            <button type="button" disabled={disabled} aria-label={`Убрать ${opt.name}`}
               onClick={event => { event.stopPropagation(); remove(opt.id); inputRef.current?.focus() }}
               className="px-0.5 text-current opacity-75 hover:opacity-100">
               ×
@@ -147,6 +155,7 @@ export function ComboboxSelect({
         ))}
         <input
           ref={inputRef}
+          disabled={disabled}
           value={input}
           aria-label={label}
           placeholder={selectedOptions.length === 0 ? placeholder : ''}

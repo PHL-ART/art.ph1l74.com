@@ -8,6 +8,7 @@ import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import type { AdminPost } from '@/features/admin/types'
 import type { CrossPostResult } from '@/features/crossposting/types'
+import { PostSettingsPanel } from './PostSettingsPanel'
 
 function Toggle({ on, onToggle, name }: { on: boolean; onToggle: () => void; name: string }) {
   return (
@@ -31,7 +32,14 @@ interface Props {
 export function CrossPostingPanel({ post, providers, channels, onToggle, onPublish, isPublishing, publishResults, onDeleted }: Props) {
   const mediaBase = useMediaBaseUrl()
   const coverSrc = post?.coverImageKey ? getMediaUrl(post.coverImageKey, mediaBase) : null
-  const isPublished = post?.status === 'PUBLISHED'
+  if (post?.status === 'PUBLISHED') {
+    return (
+      <div data-calendar-panel>
+        <PostSettingsPanel post={post} onDeleted={onDeleted} />
+        <PublicationResults results={publishResults} />
+      </div>
+    )
+  }
 
   return (
     <div data-calendar-panel style={{ border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.03)', minHeight: 520, display: 'flex', flexDirection: 'column' }}>
@@ -49,9 +57,8 @@ export function CrossPostingPanel({ post, providers, channels, onToggle, onPubli
           <div style={{ height: 140, backgroundSize: 'cover', backgroundPosition: 'center', backgroundImage: coverSrc ? `url(${coverSrc})` : undefined, background: coverSrc ? undefined : 'linear-gradient(135deg,#ff3b30,#7a1d18)', border: '1px solid rgba(255,255,255,0.14)', marginBottom: 14 }} />
           <div className="font-nav font-bold text-[10px] tracking-[0.1em] uppercase" style={{ color: '#ff5a4a', marginBottom: 6 }}>{post.categories.map(c => c.name).join(', ')}</div>
           <div className="font-display font-bold text-[18px]" style={{ lineHeight: 1.1 }}>{post.title}</div>
-          {!isPublished && <h3 className="mt-5 mb-3 font-nav text-[11px] font-bold uppercase text-white/55">Платформы публикации</h3>}
-          {!isPublished && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <h3 className="mt-5 mb-3 font-nav text-[11px] font-bold uppercase text-white/55">Платформы публикации</h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {!providers.length && <Link href="/admin/services" className="text-sm underline">Настроить площадки кросс-постинга</Link>}
               {providers.map((provider) => {
                 const enabled = channels[provider.slug] ?? false
@@ -65,41 +72,42 @@ export function CrossPostingPanel({ post, providers, channels, onToggle, onPubli
                   </div>
                 )
               })}
-            </div>
-          )}
-          {post.scheduledAt && !isPublished && (
+          </div>
+          {post.scheduledAt && (
             <p className="mt-5 text-sm text-white/65">
               {new Date(post.scheduledAt).toLocaleString('ru', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
             </p>
           )}
           <div className="mt-5 grid gap-2">
-            {!isPublished && (
-              <button type="button" onClick={onPublish} disabled={isPublishing} className={studioActionClass}>
-                {isPublishing ? 'Публикация…' : 'Опубликовать сейчас'}
-              </button>
-            )}
+            <button type="button" onClick={onPublish} disabled={isPublishing} className={studioActionClass}>
+              {isPublishing ? 'Публикация…' : 'Опубликовать сейчас'}
+            </button>
             <div className="grid grid-cols-2 gap-2">
               <Link href={`/admin/post/${post.id}`} className={`${studioActionClass} !bg-white/10 hover:!bg-white/20`}>Редактировать</Link>
               <DeletePostButton key={post.id} postId={post.id} title={post.title} onDeleted={onDeleted} />
             </div>
           </div>
-          {publishResults && publishResults.length > 0 && (
-            <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 7 }}>
-              {publishResults.map(r => (
-                <div key={r.slug} className="font-body font-light text-[13px]" style={{ color: r.success ? '#4caf50' : '#ff5a4a', display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,255,255,0.03)', border: `1px solid ${r.success ? 'rgba(76,175,80,0.3)' : 'rgba(255,90,74,0.3)'}`, padding: '9px 12px' }}>
-                  <span style={{ fontWeight: 700 }}>{r.success ? '✓' : '✗'}</span>
-                  <span>
-                    {r.slug}
-                    {r.success && r.externalUrl
-                      ? <a href={r.externalUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', marginLeft: 6 }}>{' '}— {r.alreadyLinked ? 'ссылка уже привязана' : 'опубликовано'}</a>
-                      : r.success ? ' — опубликовано, ссылка недоступна' : r.pending ? ' — отправляется' : r.deliveryUncertain ? ' — требуется ручная проверка' : ` — ошибка: ${r.error}`}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
+          <PublicationResults results={publishResults} />
         </div>
       )}
     </div>
+  )
+}
+
+function PublicationResults({ results }: { results: Props['publishResults'] }) {
+  if (!results?.length) return null
+  return (
+    <ul className="mt-4 grid gap-2 text-sm" aria-label="Результаты публикации">
+      {results.map(result => (
+        <li key={result.slug} className={`border border-white/10 px-3 py-2 ${result.success ? 'text-green-400' : 'text-red-400'}`}>
+          {result.slug}{' · '}
+          {result.success && result.externalUrl
+            ? <a href={result.externalUrl} target="_blank" rel="noopener noreferrer" className="underline">{result.alreadyLinked ? 'Ссылка уже привязана' : 'Опубликовано'}</a>
+            : result.success ? 'Опубликовано, ссылка недоступна'
+              : result.pending ? 'Отправляется'
+                : result.deliveryUncertain ? 'Требуется ручная проверка' : result.error ?? 'Ошибка публикации'}
+        </li>
+      ))}
+    </ul>
   )
 }

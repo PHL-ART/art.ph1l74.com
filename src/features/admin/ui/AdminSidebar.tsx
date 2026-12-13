@@ -76,12 +76,13 @@ export function AdminSidebar() {
             key={href}
             href={href}
             title={label}
+            aria-label={label}
+            aria-current={isActive ? 'page' : undefined}
             style={{
               width: 44, height: 44,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              borderRadius: 8,
-              background: isActive ? 'rgba(255,59,48,0.14)' : 'transparent',
-              color: isActive ? '#ff3b30' : 'rgba(255,255,255,0.45)',
+              background: isActive ? 'var(--studio-action)' : 'transparent',
+              color: isActive ? 'oklch(98% 0.005 15)' : 'rgba(255,255,255,0.55)',
               textDecoration: 'none',
             }}
           >

@@ -6,12 +6,13 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/shared/lib/prisma'
 import { PostEditor } from '@/features/editor/ui/PostEditor'
 import { normalizePublicLink } from '@/shared/lib/publicLink'
+import { getEditTaxonomy } from '@/features/admin/queries'
 
 export default async function PostEditorPage({ params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions)
   if (!session) redirect('/admin/login')
 
-  const [post, allCategories, allTags, platforms] = await Promise.all([
+  const [post, taxonomy, platforms] = await Promise.all([
     prisma.post.findUnique({
       where: { id: params.id },
       include: {
@@ -22,8 +23,7 @@ export default async function PostEditorPage({ params }: { params: { id: string 
         publicationSchedule: { select: { state: true, channels: true } },
       },
     }),
-    prisma.category.findMany({ select: { id: true, name: true }, orderBy: { order: 'asc' } }),
-    prisma.tag.findMany({ select: { id: true, name: true } }),
+    getEditTaxonomy(),
     prisma.social.findMany({ select: { id: true, name: true, slug: true }, orderBy: { name: 'asc' } }),
   ])
 
@@ -50,8 +50,8 @@ export default async function PostEditorPage({ params }: { params: { id: string 
           url: normalizePublicLink(post.socialLinks.find(link => link.social.slug === delivery.slug)?.url),
         })),
       }}
-      allCategories={allCategories}
-      allTags={allTags}
+      allCategories={taxonomy.categories}
+      allTags={taxonomy.tags}
       sourcePlatforms={platforms}
     />
   )
