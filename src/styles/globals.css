@@ -2,6 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
+:root { --studio-action: oklch(51% 0.2 27); }
+
 :root[data-theme="dark"] {
   /* From tokens/colors.css — dark world */
   --color-bg:        #0e0a0b;
@@ -16,6 +18,8 @@
   --color-hairline:  rgba(255, 255, 255, 0.14);
   --color-hairline-soft: rgba(255, 255, 255, 0.34);
   --color-glass:     rgba(255, 255, 255, 0.03);
+  --color-card:      oklch(21% 0.012 15);
+  --color-article-link: oklch(76% 0.145 25);
   --color-dot:       #d9d9d9;
 }
 
@@ -32,6 +36,8 @@
   --color-hairline:  rgba(0, 0, 0, 0.12);
   --color-hairline-soft: rgba(0, 0, 0, 0.08);
   --color-glass:     rgba(0, 0, 0, 0.02);
+  --color-card:      oklch(90% 0.012 15);
+  --color-article-link: oklch(44% 0.17 25);
   --color-dot:       #797575;
 }
 
@@ -52,6 +58,26 @@ body {
 .text-accent { color: var(--color-accent); }
 .bg-header { background-color: var(--color-bg-header); }
 .border-hairline { border-color: var(--color-hairline); }
+
+.article-copy {
+  color: var(--color-text-body);
+  font-size: clamp(1.125rem, 1rem + 0.4vw, 1.3125rem);
+  font-weight: 400;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.article-copy:not(.font-display) { font-family: var(--font-article, Georgia, serif); }
+.article-copy p + p { margin-top: 0.85em; }
+.article-copy :is(ul, ol) { margin-block: 0.85em; padding-inline-start: 1.5em; }
+.article-copy ul { list-style: disc; }
+.article-copy ol { list-style: decimal; }
+.article-copy a[href] {
+  color: var(--color-article-link);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+.article-copy a[href]:hover { text-decoration-thickness: 2px; }
 
 /* Chip link — left-to-right underline on hover */
 .chip-link {

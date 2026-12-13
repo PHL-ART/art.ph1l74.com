@@ -2,7 +2,7 @@ import { getServerSession } from 'next-auth'
 import { NextRequest } from 'next/server'
 import { Prisma } from '@/generated/prisma'
 import { authOptions } from '@/lib/auth'
-import { getCalendarPosts, getArchivePosts, getAllPostsForArchive, type ArchiveFilters } from '@/features/admin/queries'
+import { getCalendarPosts, getArchivePosts, getAllPostsForArchive, getEditTaxonomy, type ArchiveFilters } from '@/features/admin/queries'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,12 +26,17 @@ export async function GET(req: NextRequest) {
 async function loadPosts(searchParams: URLSearchParams) {
   const mode = searchParams.get('mode')
 
+  if (mode === 'taxonomy') return Response.json(await getEditTaxonomy())
+
   if (mode === 'archive') {
+    const sort = searchParams.get('sort')
     const filters: ArchiveFilters = {
       search: searchParams.get('search') ?? undefined,
       status: searchParams.get('status') ?? undefined,
       categorySlug: searchParams.get('category') ?? undefined,
       tagSlug: searchParams.get('tag') ?? undefined,
+      sort: sort === 'title' || sort === 'publishedAt' || sort === 'viewCount' ? sort : undefined,
+      direction: searchParams.get('direction') === 'asc' ? 'asc' : 'desc',
     }
     const posts = await getAllPostsForArchive(filters)
     return Response.json({ posts })

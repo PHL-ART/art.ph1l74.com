@@ -38,14 +38,10 @@ export function MediaCard({
     <article
       className={cn(
         'group relative overflow-hidden cursor-pointer',
-        'border transition-all duration-200 ease-out',
-        'hover:-translate-y-[3px] hover:bg-white/[0.06] hover:shadow-[0_0_32px_rgba(255,255,255,0.10)] hover:border-white/30 active:scale-[0.98]',
+        'bg-[var(--color-card)] transition-transform duration-200 ease-out',
+        'focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent motion-safe:hover:-translate-y-[3px] motion-safe:active:scale-[0.98]',
         className,
       )}
-      style={{
-        borderColor: 'rgba(255,255,255,0.14)',
-        background: 'rgba(255,255,255,0.03)',
-      }}
     >
       {/* Растянутая ссылка покрывает всю карточку на z-[1] */}
       <Link href={`/post/${slug}`} className="absolute inset-0 z-[1]" aria-label={title} />
@@ -80,7 +76,7 @@ export function MediaCard({
         {excerpt && (
           <p
             className="font-body"
-            style={{ fontWeight: 200, fontSize: '15px', lineHeight: '1.5', color: 'rgba(255,255,255,0.6)' }}
+            style={{ fontWeight: 400, fontSize: '15px', lineHeight: '1.5', color: 'var(--color-text-muted)' }}
           >
             {excerpt}
           </p>

@@ -1,4 +1,23 @@
 export type AdminPostStatus = 'DRAFT' | 'SCHEDULED' | 'PUBLISHED'
+export type ArchiveSort = 'publishedAt' | 'title' | 'viewCount'
+export const ARCHIVE_POST_LIMIT = 100
+
+export interface EditTaxonomy {
+  categories: { id: string; name: string }[]
+  tags: { id: string; name: string }[]
+}
+
+export interface BulkPostEdit {
+  postIds: string[]
+  categoryId: string | null
+  tagIds: string[]
+}
+
+export interface AdminPostSocialLink {
+  id: string
+  url: string
+  social: { name: string }
+}
 
 export interface AdminPost {
   id: string
@@ -12,4 +31,6 @@ export interface AdminPost {
   viewCount: number
   updatedAt: string | null      // ISO 8601
   categories: { name: string; slug: string }[]
+  tags?: { name: string }[]
+  socialLinks?: AdminPostSocialLink[]
 }

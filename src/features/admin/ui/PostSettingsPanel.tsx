@@ -1,95 +1,52 @@
-'use client'
-
+import Link from 'next/link'
+import { getPostPlatforms } from '@/features/admin/lib/getPostPlatforms'
+import type { AdminPost } from '@/features/admin/types'
 import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
-import { useRouter } from 'next/navigation'
-import type { AdminPost } from '@/features/admin/types'
+import { DeletePostButton, studioActionClass } from './DeletePostButton'
 
-interface Props {
+export function PostSettingsPanel({ post, onDeleted, onClose }: {
   post: AdminPost | null
-}
-
-const STATUS_LABEL: Record<string, string> = {
-  PUBLISHED: 'опубликовано', SCHEDULED: 'запланировано', DRAFT: 'черновик',
-}
-
-export function PostSettingsPanel({ post }: Props) {
-  const router = useRouter()
+  onDeleted: (id: string) => void
+  onClose?: () => void
+}) {
   const mediaBase = useMediaBaseUrl()
-
-  if (!post) {
-    return (
-      <div style={{ border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.03)', minHeight: 420, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <span className="font-body font-light text-sm" style={{ color: 'rgba(255,255,255,0.35)', textAlign: 'center', maxWidth: 180 }}>
-          Выберите материал из списка
-        </span>
-      </div>
-    )
-  }
-
-  const coverSrc = post.coverImageKey ? getMediaUrl(post.coverImageKey, mediaBase) : null
-  const isPublished = post.status === 'PUBLISHED'
+  const cover = post?.coverImageKey ? getMediaUrl(post.coverImageKey, mediaBase) : null
+  const platforms = post ? getPostPlatforms(post) : []
 
   return (
-    <div style={{ border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.03)', display: 'flex', flexDirection: 'column' }}>
-      <div className="font-nav font-bold text-[11px] tracking-[0.1em] uppercase" style={{ padding: '14px 16px', borderBottom: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.5)' }}>
-        Настройки материала
-      </div>
-      <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {/* Cover thumbnail */}
-        <div
-          style={{
-            height: 100,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            backgroundImage: coverSrc ? `url(${coverSrc})` : undefined,
-            background: coverSrc ? undefined : 'linear-gradient(135deg,#ff3b30,#7a1d18)',
-          }}
-        />
-
-        {/* Meta */}
-        <div>
-          <div className="font-nav font-bold text-[10px] tracking-[0.08em] uppercase" style={{ color: '#ff5a4a', marginBottom: 4 }}>
-            {post.categories[0]?.name ?? '—'} · {STATUS_LABEL[post.status] ?? post.status}
+    <aside data-calendar-panel aria-label="Материал" className="border border-white/10 bg-[#181415]">
+      <header className="flex items-center justify-between border-b border-white/10 px-4 py-2">
+        <h2 className="font-nav text-[11px] font-bold uppercase tracking-wider text-white/65">Материал</h2>
+        {onClose && <button type="button" onClick={onClose} className="min-h-9 px-2 text-sm text-white/75 hover:text-white">Закрыть</button>}
+      </header>
+      {post ? (
+        <div className="grid gap-4 p-4">
+          {cover && <div aria-hidden="true" className="hidden h-28 bg-cover bg-center lg:block" style={{ backgroundImage: `url("${cover}")` }} />}
+          <div className="min-w-0 break-words">
+            <p className="mb-1 font-nav text-[11px] font-bold uppercase text-[#ff7568]">
+              {[...post.categories.map(category => category.name), 'Опубликовано'].join(' · ')}
+            </p>
+            <h3 className="font-display text-lg leading-tight">{post.title || 'Без названия'}</h3>
           </div>
-          <div className="font-display font-bold text-[16px]" style={{ lineHeight: 1.1 }}>
-            {post.title || 'Без названия'}
+          <div>
+            <p className="mb-1 font-nav text-[11px] font-semibold uppercase tracking-wide text-white/70">На других площадках</p>
+            {platforms.length ? (
+              <ul className="flex flex-wrap gap-x-4">
+                {platforms.map(({ id, url, social }) => (
+                  <li key={id}><a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 text-sm underline underline-offset-4 hover:text-[#ff7568]">
+                    {social.name}<span aria-hidden="true">↗</span>
+                  </a></li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-white/65">Ссылок пока нет</p>}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Link href={`/admin/post/${post.id}`} className={`${studioActionClass} !bg-[var(--studio-action)] hover:!bg-[#a02622]`}>Редактировать</Link>
+            <DeletePostButton key={post.id} postId={post.id} title={post.title} onDeleted={onDeleted} />
           </div>
         </div>
-
-        {/* Cross-posting placeholder (non-published only) */}
-        {!isPublished && (
-          <div>
-            <div className="font-nav font-bold text-[10px] tracking-[0.08em] uppercase" style={{ color: 'rgba(255,255,255,0.45)', marginBottom: 8 }}>
-              Кросс-постинг
-            </div>
-            <div className="font-body font-light text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>
-              Настройте сервисы в разделе «Сервисы»
-            </div>
-          </div>
-        )}
-
-        {/* AfterPosting placeholder (published only) */}
-        {isPublished && (
-          <div>
-            <div className="font-nav font-bold text-[10px] tracking-[0.08em] uppercase" style={{ color: 'rgba(255,255,255,0.45)', marginBottom: 8 }}>
-              AfterPosting
-            </div>
-            <div className="font-body font-light text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>
-              Ссылки на другие платформы — в разработке
-            </div>
-          </div>
-        )}
-
-        {/* Edit button */}
-        <button
-          onClick={() => router.push(`/admin/post/${post.id}`)}
-          className="font-nav font-bold text-[11px] tracking-[0.06em] uppercase"
-          style={{ background: 'rgba(255,255,255,0.08)', color: '#fff', border: 'none', padding: '10px 0', cursor: 'pointer', width: '100%' }}
-        >
-          Редактировать
-        </button>
-      </div>
-    </div>
+      ) : <p className="p-4 text-sm text-white/65">Выберите материал в архиве</p>}
+    </aside>
   )
 }

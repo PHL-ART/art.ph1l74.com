@@ -29,7 +29,7 @@ export function BlockRenderer({ blocks }: { blocks: AnyBlock[] }) {
   const content = blocks.map((block, i) => {
     const index = photos.length
     switch (block.type) {
-      case 'text':      return <TextBlock      key={i} {...block} />
+      case 'text':      return <div key={i} className={i > 0 && blocks[i - 1].type === 'text' ? '-mt-2' : undefined}><TextBlock {...block} /></div>
       case 'photo':
       case 'image':
       case 'panorama': {

@@ -1,8 +1,16 @@
 import { revalidatePath } from 'next/cache'
 
-export function revalidatePublication(post: { slug: string; categories: { slug: string }[] }) {
-  revalidatePath('/')
-  revalidatePath('/posts')
-  revalidatePath(`/post/${post.slug}`)
-  for (const { slug } of post.categories) revalidatePath(`/${slug}`)
+type Publication = { slug: string; categories: { slug: string }[] }
+
+export function revalidatePublication(post: Publication) {
+  revalidatePublications([post])
+}
+
+export function revalidatePublications(posts: Publication[]) {
+  const paths = new Set(['/', '/posts'])
+  for (const post of posts) {
+    paths.add(`/post/${post.slug}`)
+    for (const { slug } of post.categories) paths.add(`/${slug}`)
+  }
+  paths.forEach(path => revalidatePath(path))
 }

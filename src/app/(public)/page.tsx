@@ -47,7 +47,7 @@ export default async function HomePage() {
             <div
               className="absolute inset-0"
               style={{
-                background: 'linear-gradient(to top, rgba(14,10,11,0.92) 50%, rgba(14,10,11,0.25) 100%)',
+                background: 'linear-gradient(to top, rgba(14,10,11,0.96), rgba(14,10,11,0.7) 32%, transparent 76%)',
               }}
             />
 
@@ -58,18 +58,9 @@ export default async function HomePage() {
               aria-label={featured.title}
             />
 
-            {/* Логотип по центру — без перехвата кликов */}
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logo-white.svg" alt="PHL·ART" width={42} height={42} className="logo-dark" />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logo-black.svg" alt="" width={42} height={42} aria-hidden className="logo-light" />
-            </div>
-
             {/* Текст внизу герой-блока */}
             <div
-              className="absolute bottom-0 left-0 right-0 pointer-events-none z-[2]"
-              style={{ padding: '0 44px 36px' }}
+              className="absolute bottom-0 left-0 right-0 pointer-events-none z-[2] px-5 pb-7 md:px-11 md:pb-9"
             >
               <CategoryChips
                 categories={featured.categories}
@@ -84,7 +75,7 @@ export default async function HomePage() {
                   fontSize: 'clamp(30px, 3.8vw, 58px)',
                   lineHeight: '1.0',
                   letterSpacing: '-0.015em',
-                  color: 'var(--color-text)',
+                  color: 'oklch(98% 0.005 15)',
                   margin: '0 0 14px',
                 }}
               >
@@ -110,7 +101,7 @@ export default async function HomePage() {
               <MetaRow
                 date={featured.publishedAt ? formatDate(featured.publishedAt) : undefined}
                 tags={featured.tags}
-                color="rgba(255,255,255,0.45)"
+                color="rgba(255,255,255,0.76)"
                 className="pointer-events-auto"
               />
             </div>

@@ -1,11 +1,14 @@
 import { prisma } from '@/shared/lib/prisma'
-import type { AdminPost } from './types'
+import { ARCHIVE_POST_LIMIT, type AdminPost, type ArchiveSort, type EditTaxonomy } from './types'
+import type { Prisma } from '@/generated/prisma'
 
 export interface ArchiveFilters {
   search?: string
   status?: string
   categorySlug?: string
   tagSlug?: string
+  sort?: ArchiveSort
+  direction?: 'asc' | 'desc'
 }
 
 const adminPostSelect = {
@@ -13,6 +16,10 @@ const adminPostSelect = {
   scheduledAt: true, publishedAt: true, coverImageKey: true,
   viewCount: true, updatedAt: true,
   categories: { select: { name: true, slug: true } },
+  socialLinks: {
+    select: { id: true, url: true, social: { select: { name: true } } },
+    orderBy: { social: { name: 'asc' } },
+  },
 } as const
 
 export async function getCalendarPosts(year: number, month: number): Promise<AdminPost[]> {
@@ -73,9 +80,12 @@ export async function getAllPostsForArchive(filters: ArchiveFilters = {}): Promi
   const posts = await prisma.post.findMany({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     where: where as any,
-    select: adminPostSelect,
-    orderBy: { updatedAt: 'desc' },
-    take: 100,
+    select: {
+      ...adminPostSelect,
+      tags: { select: { name: true }, orderBy: { name: 'asc' } },
+    },
+    orderBy: archiveOrder(filters),
+    take: ARCHIVE_POST_LIMIT,
   })
 
   return posts.map(p => ({
@@ -85,4 +95,18 @@ export async function getAllPostsForArchive(filters: ArchiveFilters = {}): Promi
     publishedAt: p.publishedAt?.toISOString() ?? null,
     updatedAt: p.updatedAt?.toISOString() ?? null,
   }))
+}
+
+export async function getEditTaxonomy(): Promise<EditTaxonomy> {
+  const [categories, tags] = await Promise.all([
+    prisma.category.findMany({ select: { id: true, name: true }, orderBy: { order: 'asc' } }),
+    prisma.tag.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+  ])
+  return { categories, tags }
+}
+
+function archiveOrder({ sort, direction = 'desc' }: ArchiveFilters): Prisma.PostOrderByWithRelationInput[] {
+  if (sort === 'publishedAt') return [{ publishedAt: { sort: direction, nulls: 'last' } }, { id: 'asc' }]
+  if (sort) return [{ [sort]: direction }, { id: 'asc' }]
+  return [{ updatedAt: 'desc' }, { id: 'asc' }]
 }
