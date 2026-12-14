@@ -1,5 +1,6 @@
 import { prisma } from '@/shared/lib/prisma'
 import type { PostPreview, PostFull, Block } from './types'
+import { readPostBlocks, readSpecialProject } from './specialProject'
 
 const categorySelect = { id: true, name: true, slug: true } as const
 
@@ -27,7 +28,7 @@ export async function getFeaturedPost(): Promise<PostPreview | null> {
 
 export async function getRecentPosts(limit: number, offset = 0): Promise<PostPreview[]> {
   return prisma.post.findMany({
-    where: { status: 'PUBLISHED', isFeatured: false },
+    where: { status: 'PUBLISHED', isFeatured: false, format: 'ARTICLE' },
     orderBy: { publishedAt: 'desc' },
     take: limit,
     skip: offset,
@@ -37,7 +38,7 @@ export async function getRecentPosts(limit: number, offset = 0): Promise<PostPre
 
 export async function getAllPosts(limit: number, offset = 0): Promise<PostPreview[]> {
   return prisma.post.findMany({
-    where: { status: 'PUBLISHED' },
+    where: { status: 'PUBLISHED', format: 'ARTICLE' },
     orderBy: { publishedAt: 'desc' },
     take: limit,
     skip: offset,
@@ -58,9 +59,9 @@ export async function getPostBySlug(slug: string): Promise<PostFull | null> {
     },
   })
   if (!post) return null
-  const rawBody = post.body as { blocks?: Block[] } | Block[]
-  const blocks: Block[] = Array.isArray(rawBody) ? rawBody : (rawBody?.blocks ?? [])
-  return { ...post, body: blocks } as PostFull
+  const specialProject = post.format === 'SPECIAL' ? readSpecialProject(post.body) : null
+  if (post.format === 'SPECIAL' && !specialProject) return null
+  return { ...post, body: specialProject ? [] : readPostBlocks(post.body) as Block[], specialProject }
 }
 
 export async function getPostsByCategory(
@@ -69,6 +70,7 @@ export async function getPostsByCategory(
 ): Promise<{ posts: PostPreview[]; total: number }> {
   const where = {
     status: 'PUBLISHED' as const,
+    format: 'ARTICLE' as const,
     categories: { some: { slug: categorySlug } },
   }
   const [posts, total] = await prisma.$transaction([

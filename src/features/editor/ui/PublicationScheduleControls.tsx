@@ -6,6 +6,7 @@ import type { PublicationScheduleState } from '@/generated/prisma'
 export interface EditorPublicationSchedule {
   state: PublicationScheduleState
   channels: string[]
+  error?: string | null
 }
 
 export interface EditorDelivery {
@@ -73,7 +74,9 @@ export function PublicationScheduleControls({
       {status === 'SCHEDULED' && (
         <>
           <p role="status" className="text-sm text-white/75">
-            {schedule && storedDate
+            {schedule?.state === 'FAILED'
+              ? schedule.error ?? 'Публикация по расписанию не состоялась'
+              : schedule && storedDate
               ? `Запланировано на ${storedDate.replace('T', ' ')}${schedule.channels.length ? '' : ' · только сайт'}`
               : schedule ? 'Запланировано' : 'Подтверди старое расписание кнопкой «Отложить публикацию»'}
           </p>

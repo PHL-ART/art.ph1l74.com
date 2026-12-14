@@ -2,12 +2,13 @@ export const dynamic = 'force-dynamic'
 
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
-import { Literata } from 'next/font/google'
 import Image from 'next/image'
 import { getPostBySlug } from '@/entities/post/queries'
 import { BlockRenderer } from '@/entities/post/ui/BlockRenderer'
 import { ReadingProgress, SocialLinks } from '@/shared/ui'
-import { getPostUrl } from '@/shared/lib/getPostUrl'
+import { getMediaBaseUrl, getPostUrl } from '@/shared/lib/getPostUrl'
+import { articleFont } from '@/shared/lib/articleFont'
+import { SpecialProjectView } from '@/entities/post/ui/SpecialProject'
 import { formatDate } from '@/shared/lib/formatDate'
 import { extractLead } from '@/shared/lib/extractLead'
 import { CategoryChips } from '@/shared/ui/CategoryChips'
@@ -15,15 +16,6 @@ import { MetaRow } from '@/shared/ui/MetaRow'
 import { ViewCounter } from './ViewCounter'
 
 export const revalidate = 300
-
-const literata = Literata({
-  subsets: ['latin', 'cyrillic'],
-  style: ['normal', 'italic'],
-  display: 'swap',
-  variable: '--font-article',
-  adjustFontFallback: false,
-  fallback: ['Georgia', 'serif'],
-})
 
 interface Props {
   params: { postSlug: string }
@@ -35,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? ''
   const url = `${siteUrl}/post/${post.slug}`
-  const description = extractLead(post.body)?.slice(0, 160) ?? ''
+  const description = extractLead(post.specialProject ?? post.body)?.slice(0, 160) ?? ''
   const categoryName = post.categories[0]?.name ?? ''
 
   // Если есть обложка — используем её, иначе генерируем OG-изображение с текстом
@@ -71,6 +63,16 @@ export default async function PostPage({ params }: Props) {
   const post = await getPostBySlug(params.postSlug)
   if (!post) notFound()
 
+  if (post.specialProject) return (
+    <div className={articleFont.variable}>
+      <ReadingProgress />
+      <ViewCounter postSlug={params.postSlug} />
+      <SpecialProjectView title={post.title} project={post.specialProject}
+        coverImageKey={post.coverImageKey} mediaBase={getMediaBaseUrl()} />
+      <div className="mx-auto max-w-[48rem] px-5 pb-12 md:px-10"><SocialLinks links={post.socialLinks} /></div>
+    </div>
+  )
+
   const date = formatDate(post.publishedAt)
 
   return (
@@ -78,7 +80,7 @@ export default async function PostPage({ params }: Props) {
       <ReadingProgress />
       <ViewCounter postSlug={params.postSlug} />
 
-      <article className={literata.variable}>
+      <article className={articleFont.variable}>
         {/* ── Герой с обложкой (только если есть coverImageKey) ────── */}
         {post.coverImageKey && (
           <div

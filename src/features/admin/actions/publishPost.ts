@@ -7,6 +7,7 @@ import { crossPostToChannels } from '@/features/crossposting/crossPostToChannels
 import type { CrossPostResult } from '@/features/crossposting/types'
 import { parseScheduledAt, publishOnSite, schedulePublication } from '@/features/admin/scheduling/publicationSchedule'
 import { revalidatePublication } from '@/features/admin/scheduling/revalidatePublication'
+import { InvalidSpecialProject } from '@/features/admin/scheduling/specialPublication'
 
 export async function publishPost(
   postId: string,
@@ -47,6 +48,7 @@ export async function publishPost(
 
     return { success: true, results }
   } catch (err) {
+    if (err instanceof InvalidSpecialProject) return { success: false, error: err.message }
     console.error('[publishPost]', err)
     return { success: false, error: 'Failed to publish post' }
   }

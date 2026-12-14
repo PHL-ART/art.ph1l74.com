@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { PrismaClient } from '@/generated/prisma'
+import { newSpecialCard, newSpecialProject, type SpecialProject } from '@/entities/post/specialProject'
 
 const databaseUrl = process.env.PHL_SCHEDULER_TEST_DATABASE_URL
 const describeDatabase = databaseUrl ? describe : describe.skip
@@ -67,6 +68,39 @@ describeDatabase('scheduled publication on PostgreSQL', () => {
     postIds.push(post.id)
     return post
   }
+
+  it('saves and schedules specials without removing media still used by a card', async () => {
+    const { createDraft } = await import('@/features/admin/actions/createDraft')
+    const { saveDraft } = await import('@/features/admin/actions/saveDraft')
+    const { updatePublished } = await import('@/features/admin/actions/updatePublished')
+    const { getPostBySlug, getRecentPosts } = await import('@/entities/post/queries')
+    const id = await createDraft('SPECIAL')
+    postIds.push(id)
+    const key = `test/${randomUUID()}.jpg`
+    const file = await prisma.mediaFile.create({ data: { key, filename: 'cover.jpg', size: 2, type: 'IMAGE' } })
+    const slug = `special-${randomUUID()}`
+    const body: SpecialProject = {
+      ...newSpecialProject(),
+      chapters: [{ id: 'cinema', title: 'Кино', blocks: [{ type: 'card', items: [{ ...newSpecialCard(), title: 'Фильм', imageKey: key }] }] }],
+    }
+    try {
+      await expect(scheduler.schedulePublication(id, due, [])).rejects.toThrow('название')
+      expect((await prisma.post.findUniqueOrThrow({ where: { id } })).status).toBe('DRAFT')
+      expect(await saveDraft(id, { title: 'TOP', slug, coverImageKey: key, body })).toMatchObject({ success: true })
+      expect(await saveDraft(id, { coverImageKey: null })).toMatchObject({ success: true })
+      expect(await prisma.mediaFile.findUnique({ where: { id: file.id }, select: { posts: { select: { id: true } } } }))
+        .toEqual({ posts: [{ id }] })
+      expect(await scheduler.schedulePublication(id, due, [])).toBe(true)
+      expect(await scheduler.publishOnSite(id, now, due)).toMatchObject({ slug })
+      expect(await getPostBySlug(slug)).toMatchObject({ specialProject: body })
+      expect((await getRecentPosts(50)).some(post => post.slug === slug)).toBe(false)
+      expect(await updatePublished(id, { body: newSpecialProject() })).toMatchObject({ success: false })
+      expect(await getPostBySlug(slug)).toMatchObject({ specialProject: body })
+    } finally {
+      await prisma.post.delete({ where: { id } })
+      await prisma.mediaFile.delete({ where: { id: file.id } })
+    }
+  })
 
   it('publishes the article first and sends exactly one Telegram message under concurrent ticks', async () => {
     const post = await createPost()

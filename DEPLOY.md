@@ -1,14 +1,14 @@
 # Deployment Notes
 
-## First Deploy
+## Миграции
 
-Before the app can serve requests, run Prisma migrations against the production database:
+Штатный [workflow деплоя](.github/workflows/deploy.yml) применяет миграции из образа того же коммита до обновления веб-сервиса. Команда ниже нужна при ручном развёртывании из ревизии, которую предстоит запустить.
 
 ```bash
 npx prisma migrate deploy
 ```
 
-Run the command from a checkout of the revision being deployed with access to the target database. Apply migrations before starting the new web container.
+Выполните её с доступом к целевой базе до запуска нового веб-контейнера.
 
 ## S3 CORS
 

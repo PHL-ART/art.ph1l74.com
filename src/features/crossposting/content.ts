@@ -1,15 +1,27 @@
 import DOMPurify from 'isomorphic-dompurify'
 import type { CrossPostPayload } from './types'
+import { isSpecialBlock, readPostBlocks, readSpecialProject } from '@/entities/post/specialProject'
 
 export function extractPostText(body: unknown): string {
-  const blocks = Array.isArray(body) ? body : (body as { blocks?: unknown } | null)?.blocks
-  if (!Array.isArray(blocks)) return ''
-  return blocks.flatMap(block => {
+  const special = readSpecialProject(body)
+  const description = special?.description.trim() ?? ''
+  function blockText(value: unknown): string[] {
+    if (isSpecialBlock(value)) {
+      if (value.type === 'ranking') return value.items.filter(item => item.title.trim()).map((item, index) =>
+        `${index + 1}. ${item.title}`)
+      return value.items.map(card => [card.title, card.description, card.rating].filter(Boolean).join(' — '))
+    }
+    const block = value as { type?: string; html?: string; text?: string } | null
+    if (special && block?.type === 'heading' && typeof block.text === 'string') return [block.text]
     if (block?.type !== 'text' || typeof block.html !== 'string') return []
     const html = block.html.replace(/<br\b[^>]*>|<\/(?:p|div|li|h[1-6]|blockquote|pre)>/gi, '$&\n')
     const fragment = DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true })
     return [fragment.textContent?.replace(/[\t\u00a0 ]+/g, ' ').replace(/ *\n */g, '\n').trim() ?? '']
-  }).filter(Boolean).join('\n\n')
+  }
+  const sections = special
+    ? special.chapters.flatMap(chapter => [chapter.title, ...chapter.blocks.flatMap(blockText)])
+    : readPostBlocks(body).flatMap(blockText)
+  return [description, ...sections].filter(Boolean).join('\n\n')
 }
 
 export function formatPostText(payload: CrossPostPayload, limit: number, tagSuffix = ''): string {

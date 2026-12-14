@@ -3,6 +3,7 @@ import { crossPostToChannels } from '@/features/crossposting/crossPostToChannels
 import { prisma } from '@/shared/lib/prisma'
 import { publishOnSite } from './publicationSchedule'
 import { revalidatePublication } from './revalidatePublication'
+import { InvalidSpecialProject } from './specialPublication'
 
 const BATCH_SIZE = 8
 const STALE_SEND_MS = 5 * 60 * 1000
@@ -22,7 +23,16 @@ export async function runScheduledPublications(now = new Date()) {
 
   let published = 0
   for (const { postId, runAt } of due) {
-    if (await publishOnSite(postId, now, runAt)) published++
+    try {
+      if (await publishOnSite(postId, now, runAt)) published++
+    } catch (error) {
+      if (!(error instanceof InvalidSpecialProject)) throw error
+      await prisma.publicationSchedule.updateMany({
+        where: { postId, runAt, state: 'PENDING' },
+        data: { state: 'FAILED', error: error.message },
+      })
+      revalidatePath(`/admin/post/${postId}`)
+    }
   }
 
   // Keep invalidation recoverable even for a site-only publication.

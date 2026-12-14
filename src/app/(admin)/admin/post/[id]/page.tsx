@@ -7,6 +7,7 @@ import { prisma } from '@/shared/lib/prisma'
 import { PostEditor } from '@/features/editor/ui/PostEditor'
 import { normalizePublicLink } from '@/shared/lib/publicLink'
 import { getEditTaxonomy } from '@/features/admin/queries'
+import { readPostBlocks, readSpecialProject } from '@/entities/post/specialProject'
 
 export default async function PostEditorPage({ params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions)
@@ -20,7 +21,7 @@ export default async function PostEditorPage({ params }: { params: { id: string 
         tags: { select: { id: true, name: true } },
         socialLinks: { select: { socialId: true, url: true, social: { select: { slug: true } } } },
         publicationDeliveries: { select: { slug: true, state: true, error: true }, orderBy: { slug: 'asc' } },
-        publicationSchedule: { select: { state: true, channels: true } },
+        publicationSchedule: { select: { state: true, channels: true, error: true } },
       },
     }),
     getEditTaxonomy(),
@@ -28,14 +29,18 @@ export default async function PostEditorPage({ params }: { params: { id: string 
   ])
 
   if (!post) notFound()
+  const specialProject = post.format === 'SPECIAL' ? readSpecialProject(post.body) : null
+  if (post.format === 'SPECIAL' && !specialProject) notFound()
 
   return (
     <PostEditor
+      key={post.id}
       post={{
         id: post.id,
         title: post.title,
         slug: post.slug,
-        body: (Array.isArray(post.body) ? { blocks: post.body } : post.body) as { blocks: unknown[] },
+        body: { blocks: specialProject ? [] : readPostBlocks(post.body) },
+        specialProject,
         status: post.status,
         isFeatured: post.isFeatured,
         coverImageKey: post.coverImageKey,

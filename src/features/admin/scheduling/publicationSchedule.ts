@@ -1,4 +1,5 @@
 import { prisma } from '@/shared/lib/prisma'
+import { assertPublishableSpecial } from './specialPublication'
 
 export function parseScheduledAt(value: string, now: Date): Date | null {
   const date = new Date(value)
@@ -13,6 +14,7 @@ export async function schedulePublication(postId: string, runAt: Date, channels:
       data: { status: 'SCHEDULED', scheduledAt: runAt },
     })
     if (!changed.count) return false
+    await assertPublishableSpecial(tx, postId)
 
     await tx.publicationSchedule.upsert({
       where: { postId },
@@ -53,6 +55,7 @@ export async function publishOnSite(postId: string, now: Date, scheduledFor?: Da
       data: { status: 'PUBLISHED', publishedAt: now, scheduledAt: null },
     })
     if (!changed.count) return null
+    await assertPublishableSpecial(tx, postId)
 
     let channels = immediateChannels
     if (scheduledFor) {

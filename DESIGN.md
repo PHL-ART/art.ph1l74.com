@@ -1,85 +1,128 @@
-# PHL·ART — Design System
+---
+name: PHL·ART
+description: Русскоязычный журнал о фотографии, кино и подкастах и его студия публикаций
+colors:
+  page-dark: "#0e0a0b"
+  page-light: "#f4f1f1"
+  header-light: "#ffffff"
+  text-dark: "#ffffff"
+  text-light: "#1a1416"
+  article-text-dark: "rgba(255, 255, 255, 0.92)"
+  article-text-light: "#2a2222"
+  caption-dark: "rgba(255, 255, 255, 0.62)"
+  caption-light: "#797575"
+  primary-dark: "#ff3b30"
+  primary-light: "#ff0000"
+  rule-dark: "rgba(255, 255, 255, 0.14)"
+  rule-light: "rgba(0, 0, 0, 0.12)"
+  card-dark: "oklch(21% 0.012 15)"
+  card-light: "oklch(90% 0.012 15)"
+  article-link-dark: "oklch(76% 0.145 25)"
+  article-link-light: "oklch(44% 0.17 25)"
+  studio-action: "oklch(51% 0.2 27)"
+  studio-panel: "#181415"
+typography:
+  feature-title:
+    fontFamily: "Manrope, sans-serif"
+    fontSize: "clamp(30px, 3.8vw, 58px)"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "-0.015em"
+  article-title:
+    fontFamily: "Manrope, sans-serif"
+    fontSize: "clamp(32px, 3.6vw, 54px)"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "-0.015em"
+  card-title:
+    fontFamily: "Manrope, sans-serif"
+    fontSize: "22px"
+    fontWeight: 700
+    lineHeight: 1.08
+  article-body:
+    fontFamily: "Literata, Georgia, serif"
+    fontSize: "clamp(1.125rem, 1rem + 0.4vw, 1.3125rem)"
+    fontWeight: 400
+    lineHeight: 1.65
+  card-excerpt:
+    fontFamily: "Jost, sans-serif"
+    fontSize: "15px"
+    fontWeight: 400
+    lineHeight: 1.5
+  navigation:
+    fontFamily: "Montserrat, sans-serif"
+    fontSize: "13px"
+    fontWeight: 600
+    letterSpacing: "0.06em"
+rounded:
+  square: "0px"
+spacing:
+  card-gap: "16px"
+  mobile-gutter: "20px"
+components:
+  media-card-dark:
+    backgroundColor: "{colors.card-dark}"
+    textColor: "{colors.text-dark}"
+    rounded: "{rounded.square}"
+  media-card-light:
+    backgroundColor: "{colors.card-light}"
+    textColor: "{colors.text-light}"
+    rounded: "{rounded.square}"
+  studio-nav-active:
+    backgroundColor: "{colors.studio-action}"
+    rounded: "{rounded.square}"
+    width: "44px"
+    height: "44px"
+---
 
-## Color tokens
+# Дизайн PHL·ART
 
-### Dark theme (default)
-- `--color-bg`: `#0e0a0b`
-- `--color-bg-footer`: `#0a0708`
-- `--color-text`: `#ffffff`
-- `--color-text-body`: `rgba(255,255,255,0.82)`
-- `--color-caption`: `rgba(255,255,255,0.5–0.6)`
-- `--color-accent`: `#ff3b30`
-- `--color-hairline`: `rgba(255,255,255,0.10–0.14)`
-- `--color-glass`: `rgba(255,255,255,0.03–0.06)`
+## Overview
 
-### Light theme
-- `--color-bg`: `#f4f1f1`
-- `--color-bg-footer`: `#ffffff`
-- `--color-text`: `#1a1416`
-- `--color-caption`: `#797575`
-- `--color-accent`: `#ff0000`
-- `--color-hairline`: `rgba(0,0,0,0.1)`
+**Для любой визуальной правки начните с `DESIGN.md`.** Здесь собраны правила журнала и студии. Значения реализованы в коде. При изменении правила обновите этот файл и соответствующий компонент. Контекст аудитории и задач хранится в [PRODUCT.md](PRODUCT.md).
+
+В журнале визуальную иерархию задают фотографии, крупные заголовки и отступы. Тёмная тема включена по умолчанию, светлая доступна в шапке. Публичная полоса ограничена шириной 1440 px, внутри неё статья читается в отдельной колонке. Студия оформлена в тёмных тонах. Её иерархию задают навигация, рабочая область и действия. [Публичный шаблон](<src/app/(public)/layout.tsx>) · [Шаблон студии](<src/app/(admin)/layout.tsx>)
+
+## Colors
+
+- Фон страницы задаёт `--color-bg`. Шапка использует `--color-bg-header`, футер продолжает фон страницы. Подложка карточки `--color-card` отличается от фона в обеих темах.
+- Красный `--color-accent` используется в метках разделов, активном пункте публичной навигации и индикаторе чтения. Для ссылок внутри статьи предусмотрен `--color-article-link`. Активный пункт бокового меню студии использует сплошную красную плашку `--studio-action` со светлой иконкой.
+- Тонкая линия `--color-hairline` отделяет блок площадок в статье. В студии линии помогают читать таблицы, группировать поля и отделять панели. Цвет статуса календаря сохраняет самостоятельное значение. [Переменные темы](src/styles/globals.css) · [Маппинг Tailwind](tailwind.config.ts) · [Календарь](src/features/admin/ui/AdminCalendar.tsx)
 
 ## Typography
 
-| Role | Font | Weight | Notes |
-|---|---|---|---|
-| Display / Titles | Manrope | 700 | lowercase, letter-spacing -0.01 to -0.02em |
-| Article body | Literata | 400, 700 for emphasis | 18–21px, line-height 1.65, upright and italic with Cyrillic |
-| Nav / Labels | Montserrat | 600–700 | UPPERCASE, letter-spacing 0.06–0.14em |
-| Quotes | Lora | italic | editorial warmth |
+- **Manrope 700** используется для заголовков журнала и лида. Названия материалов выводятся строчными. На главной кегль заголовка обложки меняется от 30 до 58 px, у статьи от 32 до 54 px.
+- **Literata 400** используется для основного текста статей, включая кириллицу и курсив. Жирное выделение использует 700. Кегль 18–21 px, межстрочный интервал 1,65. Внешняя ширина колонки ограничена 48 rem, поля составляют 20 px на телефоне и 40 px от `md`. Ссылки в абзацах и списках подчёркнуты в покое.
+- **Jost** используется для анонсов и части интерфейса, **Montserrat** для навигации и коротких меток, **Lora italic** для цитат. Прописные буквы используются в метках и навигации. [Общие шрифты](src/app/layout.tsx) · [Страница статьи и Literata](<src/app/(public)/post/[postSlug]/page.tsx>) · [Текстовый блок](src/entities/post/ui/BlockRenderer/TextBlock.tsx) · [Цитата](src/entities/post/ui/BlockRenderer/QuoteBlock.tsx)
 
-Scale: display 30–72px (desktop) / 30–34px (mobile H1); body 16–19px; meta/labels 9–13px.
+## Elevation
 
-## Spacing
-- Base grid: 4px
-- Content column centred, desktop margins ~48px, mobile ~20px
-- Section stack: 24–40px gap
-- Card gap: 16–22px
-- Card inner padding: 18–20px
+У карточек и рабочих панелей прямые углы. У карточек границу с фоном задаёт непрозрачная подложка. У обложки контраст подписи обеспечивает градиент снизу. Карточка при наведении приподнимается на 3 px и при нажатии масштабируется до 0,98 при включённой анимации. Клавиатурный фокус виден по контуру. [Карточка](src/shared/ui/MediaCard.tsx) · [Обложка главной](<src/app/(public)/page.tsx>)
 
 ## Components
 
-### Header
-- Sticky, z-30
-- Logo left (32–42px square), nav centred, search + theme toggle right
-- Nav: Montserrat 600 13px UPPERCASE, letter-spacing 0.06em
-- Active nav: border-bottom 2px accent colour
-- No visible divider below header
+### Шапка и футер журнала
 
-### MediaCard (карточка материала)
-- Square edges with an opaque `--color-card` surface and no outline at rest
-- Cover image placeholder: mesh gradient (brand assets in /public/)
-- Category label: accent colour, Montserrat 700 11px UPPERCASE
-- Title: Manrope 700 22px lowercase, line-height 1.08
-- Meta: Montserrat 500 11px UPPERCASE, caption colour
-- Hover: translateY(-3px)
-- Press: scale(0.98)
+Логотип и разделы находятся в липкой шапке. На десктопе поиск и переключатель темы расположены справа. На телефоне поиск и разделы доступны в раскрывающемся меню. Активный раздел подчёркивается красной линией. Футер отделён вертикальным отступом, показывает логотип и подпись с текущим годом. [Шапка](src/shared/ui/Header.tsx) · [Футер](src/shared/ui/Footer.tsx) · [Логотип для двух тем](src/shared/ui/Logo.tsx)
 
-### Hero (featured post)
-- Full-bleed photograph, no border. Caption aligned with the card grid
-- Gradient below the caption keeps the upper part of the photograph visible
-- Category + tag label: accent, Montserrat 700 12px UPPERCASE, letter-spacing 0.12em
-- Title: Manrope 700 52px lowercase, line-height 1.0, letter-spacing -0.015em
-- Excerpt: Jost 300 18px, caption colour, line-height 1.6
-- Date + read time: Montserrat 500 12px UPPERCASE, letter-spacing 0.07em, caption-faint
-- Cover placeholder = gradient-hero-red.png
+### Главная и карточки
 
-### Article links
-- Underlined links in the theme-specific `--color-article-link`
-- External platforms appear below a hairline as square icon links with accessible names
+Избранный материал открывает широкая фотография с подписью внизу, выровненной по сетке. Рамка и повторный логотип внутри обложки отсутствуют. На главной сетка растёт с одной колонки до двух на `sm` и трёх на `lg`, зазор 16 px. Карточка показывает обложку, раздел, заголовок, дату и теги при наличии. Раздел и теги остаются отдельными ссылками. Плейсхолдеры обложек заданы CSS-градиентами. [Главная](<src/app/(public)/page.tsx>) · [Карточка](src/shared/ui/MediaCard.tsx) · [Градиенты](src/shared/lib/gradients.ts)
 
-### Footer
-- Background: inherits the page background
-- Text: `powered by PHL·ART© 2026` right-aligned
-- No top divider
+### Статья и площадки
 
-### Studio archive
-- Square navigation targets. Active item uses a solid red surface and a white icon
-- Desktop uses a sticky material panel shared with the calendar. A title tap on mobile opens the editor
-- Selecting rows opens the bulk edit panel on desktop and a selection bar with an edit button on mobile. Reuse the post editor's searchable fields for sections and tags
+После обложки и заголовка идёт колонка текста и медиа. Сохранённые ссылки появляются в блоке «Можно посмотреть и тут» под тонкой линией. Каждая площадка представляет собой квадратную ссылку 44 × 44 px с доступным названием. При отсутствии иконки видны первые две буквы названия. Пустой блок скрывается. [Статья](<src/app/(public)/post/[postSlug]/page.tsx>) · [Ссылки на площадки](src/shared/ui/SocialLinks.tsx)
 
-## Brand assets
-- Logo: `/public/logo-white.svg` (dark), `/public/logo-black.svg` (light) — 32–42px
-- Gradients: `/public/gradient-1.png` through `/public/gradient-4.png`, `/public/gradient-hero-red.png`, `/public/gradient-red.png`
-- Gradient hero red: warm red/burgundy mesh — used as featured post placeholder
+### Студия и архив
+
+- В боковом меню квадратные кнопки 44 × 44 px. Активный пункт выделяется цветом фона и иконки. Десктопное меню показывается от `lg`. [Боковое меню](src/features/admin/ui/AdminSidebar.tsx)
+- Архив показывает таблицу на десктопе и список на телефоне. Доступна сортировка по дате публикации, названию и просмотрам. Площадки отражают сохранённые ссылки. Правая панель остаётся видимой при прокрутке и используется также для опубликованных материалов в календаре. На телефоне заголовок ведёт в редактор. [Архив](src/features/admin/ui/ArchiveView.tsx) · [Панель материала](src/features/admin/ui/PostSettingsPanel.tsx) · [Панель календаря](src/features/admin/ui/CrossPostingPanel.tsx)
+- Галочки выбирают материалы по отдельности или все показанные строки. В массовом режиме десктопная панель показывает форму справа, на телефоне форма открывается кнопкой «Изменить» из закреплённой полосы выбора. Поля переиспользуют поиск и метки редактора. Можно заменить разделы одним выбранным разделом и добавить теги из каталога, сохранив прежние. После сохранения архив обновляется и показывает число изменённых материалов. [Форма массовых правок](src/features/admin/ui/ArchiveBulkEdit.tsx) · [Поле выбора](src/features/editor/ui/ComboboxSelect.tsx)
+
+## Do's and Don'ts
+
+- Проверяйте публичные изменения в обеих темах, на широком и узком экране. Для студии проверяйте работу с клавиатуры, мобильный список и доступность действий при прокрутке.
+- Используйте существующие компоненты и состояния. Для массовых правок проверяйте видимость счётчика, сохранение прежних тегов и результат операции.
+- Оставляйте свободный фон вокруг фотографий. Используйте рамки там, где они обозначают элемент управления или границу группы. Для карточек журнала сохраняйте непрозрачную подложку.
+- Сохраняйте доступные названия для иконок, видимый фокус и постоянное подчёркивание ссылок в тексте.
+- Избегайте декоративных плашек, стеклянных карточек, градиентного текста и пружинной анимации. Исторический контекст ранних макетов и планов указан в [карте проекта](AGENTS.md).

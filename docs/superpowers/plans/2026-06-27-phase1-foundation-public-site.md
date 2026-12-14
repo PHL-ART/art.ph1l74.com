@@ -1,5 +1,7 @@
 # Phase 1: Foundation + Public Site — Implementation Plan
 
+> **История проекта.** План первого этапа публичного сайта с локальными референсами и прежней конфигурацией окружения. Актуальные визуальные правила находятся в [DESIGN.md](../../../DESIGN.md), состояние реализации указано в [карте проекта](../../../AGENTS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Реализовать полностью рабочий публичный сайт PHL·ART (4 страницы + API) на Next.js 14 с дизайн-системой бренда, готовый к деплою на art.ph1l74.com.

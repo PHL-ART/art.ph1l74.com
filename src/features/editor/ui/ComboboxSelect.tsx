@@ -16,6 +16,8 @@ interface Props {
   label?: string
   multiple?: boolean
   disabled?: boolean
+  inlineDropdown?: boolean
+  maxLength?: number
 }
 
 export function ComboboxSelect({
@@ -26,6 +28,8 @@ export function ComboboxSelect({
   label,
   multiple = true,
   disabled = false,
+  inlineDropdown = false,
+  maxLength,
   placeholder = 'Поиск или создать...',
 }: Props) {
   const [input, setInput] = useState('')
@@ -90,6 +94,7 @@ export function ComboboxSelect({
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.nativeEvent.isComposing) return
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault()
@@ -158,6 +163,7 @@ export function ComboboxSelect({
           disabled={disabled}
           value={input}
           aria-label={label}
+          maxLength={maxLength}
           placeholder={selectedOptions.length === 0 ? placeholder : ''}
           onChange={e => { setInput(e.target.value); setOpen(true) }}
           onFocus={() => setOpen(true)}
@@ -173,7 +179,7 @@ export function ComboboxSelect({
       {/* Dropdown */}
       {dropdownVisible && (
         <div style={{
-          position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 50,
+          ...(inlineDropdown ? {} : { position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 50 }),
           background: '#0e0a0b', border: '1px solid rgba(255,255,255,0.12)',
           borderTop: 'none', maxHeight: 200, overflowY: 'auto',
         }}>

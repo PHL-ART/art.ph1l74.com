@@ -75,6 +75,7 @@ export function AdminSidebar() {
           <Link
             key={href}
             href={href}
+            prefetch={href === '/admin/post/new' ? false : undefined}
             title={label}
             aria-label={label}
             aria-current={isActive ? 'page' : undefined}

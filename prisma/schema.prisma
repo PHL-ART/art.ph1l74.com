@@ -16,6 +16,11 @@ enum PostStatus {
   PUBLISHED
 }
 
+enum PostFormat {
+  ARTICLE
+  SPECIAL
+}
+
 enum SocialLinkPurpose {
   ORIGINAL
   ANNOUNCEMENT
@@ -43,6 +48,7 @@ model Post {
   title         String
   slug          String       @unique
   body          Json
+  format        PostFormat   @default(ARTICLE)
   coverImageKey String?
   isFeatured    Boolean      @default(false)
   status        PostStatus   @default(DRAFT)

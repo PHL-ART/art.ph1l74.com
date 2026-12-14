@@ -4,7 +4,7 @@ import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useEditor, EditorContent } from '@tiptap/react'
+import { useEditor, EditorContent, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
 import { Paragraph } from '@tiptap/extension-paragraph'
@@ -34,12 +34,19 @@ import { MetadataPanel } from './MetadataPanel'
 import { ImagePickerModal } from './ImagePickerModal'
 import type { PostSourceLink, SourcePlatform } from './SourceLinksEditor'
 import type { EditorPublicationSchedule, EditorDelivery } from './PublicationScheduleControls'
+import { type EditablePostBody, type SpecialChapter, type SpecialProject } from '@/entities/post/specialProject'
+import { SpecialContentNode } from './SpecialContentNode'
+import { SpecialProjectSidebar } from './SpecialProjectSidebar'
+import { specialBlocksToHtml, tiptapToSpecialBlocks } from '../lib/specialConverter'
+import { SpecialProjectView } from '@/entities/post/ui/SpecialProject'
+import { articleFont } from '@/shared/lib/articleFont'
 
 interface PostData {
   id: string
   title: string
   slug: string
   body: { blocks: unknown[] }
+  specialProject?: SpecialProject | null
   status: string
   isFeatured: boolean
   coverImageKey: string | null
@@ -258,6 +265,17 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved')
   const [publishError, setPublishError] = useState<string | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerSingle, setPickerSingle] = useState(false)
+  const imageReceiver = useRef<((key: string) => void) | null>(null)
+  const [project, setProject] = useState(post.specialProject ?? null)
+  const projectRef = useRef(project)
+  const editorChapters = useRef(new WeakMap<Editor, string>())
+  const [chapterId, setChapterId] = useState(project?.chapters[0]?.id ?? null)
+  const [removedChapter, setRemovedChapter] = useState<{ chapter: SpecialChapter; index: number } | null>(null)
+  const [coverImageKey, setCoverImageKey] = useState(post.coverImageKey)
+  const [previewProject, setPreviewProject] = useState<SpecialProject | null>(null)
+  const previewDialog = useRef<HTMLDialogElement>(null)
+  const chapter = project?.chapters.find(item => item.id === chapterId)
   const [channelOverrides, setChannelOverrides] = useState<Record<string, boolean>>({})
   const [providers, setProviders] = useState<{ id: string; name: string; slug: string }[]>([])
   const [dateOverride, setDateOverride] = useState<string | null>(null)
@@ -297,58 +315,99 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
   }, [])
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const saveError = useRef<string | null>(null)
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve())
+  const editRevision = useRef(0)
+
+  function chooseSpecialImage(receive: (key: string) => void) {
+    imageReceiver.current = receive
+    setPickerSingle(true)
+    setPickerOpen(true)
+  }
+
+  function markUnsaved() {
+    editRevision.current++
+    setSaveStatus('unsaved')
+    scheduleAutoSave()
+  }
+
+  function changeProject(change: (current: SpecialProject) => SpecialProject) {
+    if (!projectRef.current) return
+    const updated = change(projectRef.current)
+    projectRef.current = updated
+    setProject(updated)
+    markUnsaved()
+  }
+
+  const captureProject = useCallback((source: Editor | null) => {
+    const current = projectRef.current
+    const owner = source && editorChapters.current.get(source)
+    if (!current || !source || source.isDestroyed || !owner) return current
+    const blocks = tiptapToSpecialBlocks(source.getJSON() as unknown as TiptapDoc)
+    projectRef.current = {
+      ...current,
+      chapters: current.chapters.map(item => item.id === owner ? { ...item, blocks } : item),
+    }
+    return projectRef.current
+  }, [])
 
   const editor = useEditor({
+    immediatelyRender: false,
     extensions: [
       StarterKit.configure({ paragraph: false }),
       CustomParagraph,
       ImageWithKey,
       Placeholder.configure({ placeholder: 'Начните писать...' }),
       ImageSelectionExtension,
-      PasteImageUrlExtension,
+      ...(project ? [SpecialContentNode.configure({ chooseImage: chooseSpecialImage })] : [PasteImageUrlExtension]),
     ],
-    content: blocksToHtml(post.body as { blocks: Block[] }, mediaBase),
+    content: project
+      ? specialBlocksToHtml(projectRef.current?.chapters.find(item => item.id === chapterId)?.blocks ?? [], mediaBase)
+      : blocksToHtml(post.body as { blocks: Block[] }, mediaBase),
     editorProps: {
       attributes: {
         style: 'outline: none; min-height: 400px;',
         class: 'phl-editor',
       },
     },
-    onUpdate: () => {
-      setSaveStatus('unsaved')
-      scheduleAutoSave()
+    onBeforeCreate: ({ editor: currentEditor }) => {
+      if (chapterId) editorChapters.current.set(currentEditor, chapterId)
     },
-  })
+    onUpdate: ({ editor: currentEditor }) => {
+      captureProject(currentEditor)
+      markUnsaved()
+    },
+  }, [chapterId])
 
   const doSave = useCallback(async () => {
-    if (!editor) return false
+    if (!editor && !projectRef.current) return false
     setSaveStatus('saving')
-    const body = tiptapJsonToBlocks(editor.getJSON() as unknown as TiptapDoc)
-
-    let result: { success: boolean; error?: string }
-    if (isPublished) {
-      result = await updatePublished(post.id, {
-        title, slug, body, isFeatured,
-        categoryIds: selectedCategoryIds,
-        tagIds: selectedTagIds,
-      })
-    } else {
-      result = await saveDraft(post.id, {
-        title, slug, body, isFeatured,
-        categoryIds: selectedCategoryIds,
-        tagIds: selectedTagIds,
-      })
+    const revision = editRevision.current
+    const body: EditablePostBody = captureProject(editor) ?? tiptapJsonToBlocks(editor!.getJSON() as unknown as TiptapDoc)
+    const data = {
+      title, slug, body, isFeatured,
+      ...(projectRef.current && { coverImageKey }),
+      categoryIds: selectedCategoryIds,
+      tagIds: selectedTagIds,
     }
-    setSaveStatus(result.success ? 'saved' : 'unsaved')
-    return result.success
-  }, [editor, post.id, isPublished, title, slug, isFeatured, selectedCategoryIds, selectedTagIds])
+    const request = saveQueue.current.then(() =>
+      isPublished ? updatePublished(post.id, data) : saveDraft(post.id, data))
+    saveQueue.current = request.catch(() => {})
+    const result = await request
+    const currentRevision = revision === editRevision.current
+    saveError.current = result.error ?? (currentRevision ? null : 'Появились новые правки. Сохрани материал ещё раз.')
+    setSaveStatus(result.success && currentRevision ? 'saved' : 'unsaved')
+    return result.success && currentRevision
+  }, [captureProject, editor, post.id, isPublished, title, slug, isFeatured, coverImageKey, selectedCategoryIds, selectedTagIds])
 
   const doSaveRef = useRef(doSave)
   useEffect(() => { doSaveRef.current = doSave }, [doSave])
 
   function scheduleAutoSave() {
     if (saveTimer.current) clearTimeout(saveTimer.current)
-    saveTimer.current = setTimeout(() => doSaveRef.current(), 30_000)
+    saveTimer.current = setTimeout(() => {
+      doSaveRef.current().catch(() => setSaveStatus('unsaved'))
+    }, 30_000)
   }
 
   useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current) }, [])
@@ -363,7 +422,7 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
       }
       if (saveTimer.current) clearTimeout(saveTimer.current)
       if (!await doSave()) {
-        setPublishError('Не удалось сохранить материал. Проверь изменения перед публикацией.')
+        setPublishError(saveError.current ?? 'Не удалось сохранить материал. Проверь изменения перед публикацией.')
         return
       }
       const result = await publishPost(
@@ -411,7 +470,7 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
     if (saveTimer.current) clearTimeout(saveTimer.current)
     try {
       if (!await doSave()) {
-        setPublishError('Не удалось сохранить пост.')
+        setPublishError(saveError.current ?? 'Не удалось сохранить пост.')
       } else if (post.status === 'DRAFT') {
         router.replace('/admin/dashboard')
       }
@@ -424,20 +483,17 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
   function handleTitleChange(value: string) {
     setTitle(value)
     if (!isPublished && !slugManuallyEdited.current) setSlug(slugify(value) || post.slug)
-    setSaveStatus('unsaved')
-    scheduleAutoSave()
+    markUnsaved()
   }
 
   function handleCategoryChange(ids: string[]) {
     setSelectedCategoryIds(ids)
-    setSaveStatus('unsaved')
-    scheduleAutoSave()
+    markUnsaved()
   }
 
   function handleTagChange(ids: string[]) {
     setSelectedTagIds(ids)
-    setSaveStatus('unsaved')
-    scheduleAutoSave()
+    markUnsaved()
   }
 
   async function handleCreateCategory(name: string): Promise<ComboboxOption> {
@@ -453,6 +509,11 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
   }
 
   function handleInsertImages(items: { key: string; src: string }[]) {
+    if (imageReceiver.current) {
+      if (items[0]) imageReceiver.current(items[0].key)
+      imageReceiver.current = null
+      return
+    }
     if (!editor) return
     editor.commands.focus()
     for (const { src, key } of items) {
@@ -471,26 +532,87 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
     editor.chain().focus().setImage({ src: getMediaUrl(key, mediaBase), 'data-key': key } as any).run()
   }
 
+  function openEditorPicker() {
+    imageReceiver.current = null
+    setPickerSingle(false)
+    setPickerOpen(true)
+  }
+
+  function addChapter() {
+    const next = { id: crypto.randomUUID(), title: 'Новая глава', blocks: [] }
+    changeProject(current => ({ ...current, chapters: [...current.chapters, next] }))
+    setChapterId(next.id)
+  }
+
+  function moveChapter(id: string, destination: number) {
+    const current = projectRef.current?.chapters
+    if (!current) return
+    const index = current.findIndex(item => item.id === id)
+    if (index < 0 || index === destination || destination < 0 || destination >= current.length) return
+    const chapters = [...current]
+    const [item] = chapters.splice(index, 1)
+    chapters.splice(destination, 0, item)
+    changeProject(previous => ({ ...previous, chapters }))
+  }
+
+  function deleteChapter(item: SpecialChapter) {
+    const current = projectRef.current?.chapters ?? []
+    const index = current.findIndex(entry => entry.id === item.id)
+    if (index < 0) return
+    const chapters = current.filter(entry => entry.id !== item.id)
+    setRemovedChapter({ chapter: current[index], index })
+    changeProject(previous => ({ ...previous, chapters }))
+    setChapterId((chapters[index] ?? chapters.at(-1))?.id ?? null)
+  }
+
+  function undoChapterDeletion() {
+    if (!removedChapter) return
+    changeProject(previous => {
+      const chapters = [...previous.chapters]
+      chapters.splice(removedChapter.index, 0, removedChapter.chapter)
+      return { ...previous, chapters }
+    })
+    setChapterId(removedChapter.chapter.id)
+    setRemovedChapter(null)
+  }
+
   return (
     <div className="flex min-h-screen lg:h-screen lg:overflow-hidden" style={{ background: '#0e0a0b', color: '#fff' }}>
       <AdminSidebar />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
+        {project && <SpecialProjectSidebar project={project} title={title} cover={coverImageKey} chapterId={chapterId}
+          onTitle={handleTitleChange} onDetails={patch => changeProject(previous => ({ ...previous, ...patch }))}
+          onChooseCover={() => chooseSpecialImage(key => { setCoverImageKey(key); markUnsaved() })}
+          onRemoveCover={() => { setCoverImageKey(null); markUnsaved() }}
+          onSelect={id => { captureProject(editor); setChapterId(id) }} onAdd={addChapter} onMove={moveChapter} onDelete={deleteChapter}
+          onUndo={removedChapter ? undoChapterDeletion : null}
+          onPreview={() => { setPreviewProject(captureProject(editor)); previewDialog.current?.showModal() }}
+        />}
         {/* Scrollable editor area */}
         <div
           className="flex min-w-0 flex-1 flex-col lg:overflow-auto"
           onDragOver={e => { if (e.dataTransfer.types.includes('application/x-media-key')) e.preventDefault() }}
-          onDrop={handleEditorDrop}
+          onDrop={!project || chapter ? handleEditorDrop : undefined}
         >
-          <EditorToolbar editor={editor} onInsertImage={() => setPickerOpen(true)} />
+          {(!project || chapter) && <EditorToolbar key={chapterId ?? 'article'} editor={editor} onInsertImage={openEditorPicker} special={Boolean(project)} />}
 
           <div className="mx-auto w-full max-w-[800px] px-5 py-8 lg:px-12">
-            <EditorContent editor={editor} />
+            {chapter && <input aria-label="Название главы" value={chapter.title}
+              onChange={event => {
+                const title = event.target.value
+                changeProject(previous => ({ ...previous, chapters: previous.chapters.map(item => item.id === chapter.id ? { ...item, title } : item) }))
+              }}
+              className="mb-5 w-full border-b border-white/10 bg-transparent pb-2 font-display text-2xl font-bold" />}
+            {project && !chapter ? <button type="button" onClick={addChapter} className="min-h-11 border border-white/15 px-4 text-sm">
+              Добавить первую главу
+            </button> : <EditorContent editor={editor} />}
           </div>
         </div>
 
         {/* Right sidebar */}
         <MetadataPanel
+          hideTitle={Boolean(project)}
           onDeleted={() => router.replace('/admin/dashboard')}
           postId={post.id}
           sourcePlatforms={sourcePlatforms}
@@ -507,8 +629,8 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
           publishError={publishError}
           scheduledAt={scheduledAt}
           onTitleChange={handleTitleChange}
-          onSlugChange={value => { slugManuallyEdited.current = true; setSlug(value) }}
-          onIsFeaturedChange={setIsFeatured}
+          onSlugChange={value => { slugManuallyEdited.current = true; setSlug(value); markUnsaved() }}
+          onIsFeaturedChange={value => { setIsFeatured(value); markUnsaved() }}
           onCategoryChange={handleCategoryChange}
           onTagChange={handleTagChange}
           onCreateCategory={handleCreateCategory}
@@ -532,9 +654,21 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
 
       <ImagePickerModal
         open={pickerOpen}
-        onClose={() => setPickerOpen(false)}
+        onClose={() => { setPickerOpen(false); imageReceiver.current = null }}
         onInsert={handleInsertImages}
+        single={pickerSingle}
+        allowExternal={!project}
       />
+      {project && <dialog ref={previewDialog} onClose={() => setPreviewProject(null)} aria-label="Предпросмотр спецпроекта"
+        className={`${articleFont.variable} m-auto max-h-[92dvh] w-[calc(100%-24px)] max-w-[1280px] overflow-hidden border border-white/15 bg-header p-0 text-[var(--color-text)] backdrop:bg-black/70 open:flex open:flex-col`}>
+        <div className="flex shrink-0 justify-end border-b border-white/15 px-4 py-2">
+          <button type="button" className="min-h-9 px-3 text-sm" onClick={() => previewDialog.current?.close()}>Закрыть предпросмотр</button>
+        </div>
+        <div data-special-scroll className="scrollbar-without-buttons min-h-0 overflow-auto bg-[var(--color-bg)]">
+          {previewProject && <SpecialProjectView title={title} project={previewProject}
+            coverImageKey={coverImageKey} mediaBase={mediaBase} preview />}
+        </div>
+      </dialog>}
     </div>
   )
 }
