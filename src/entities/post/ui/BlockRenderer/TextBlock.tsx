@@ -6,7 +6,7 @@ interface TextBlockProps {
 }
 
 export function TextBlock({ html, isLead }: TextBlockProps) {
-  const clean = DOMPurify.sanitize(html, { ALLOWED_TAGS: ['b', 'i', 'em', 'strong', 'a', 'br', 'p', 'span', 'ul', 'ol', 'li'], ALLOWED_ATTR: ['href', 'target', 'rel'] })
+  const clean = DOMPurify.sanitize(html, { ALLOWED_TAGS: ['b', 'i', 'em', 'strong', 'u', 's', 'code', 'pre', 'blockquote', 'a', 'br', 'p', 'span', 'ul', 'ol', 'li'], ALLOWED_ATTR: ['href', 'target', 'rel', 'start'] })
   return (
     <div
       className={isLead ? 'article-copy font-display' : 'article-copy'}

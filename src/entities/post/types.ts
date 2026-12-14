@@ -1,4 +1,5 @@
 import type { Post, Category, Tag, Social, SocialLink } from '../../generated/prisma'
+import type { SpecialProject } from './specialProject'
 
 export type TextBlock      = { type: 'text';      html: string }
 export type PhotoBlock     = { type: 'photo';     s3Key: string; caption?: string }
@@ -22,4 +23,5 @@ export type PostFull = Post & {
   tags: Pick<Tag, 'id' | 'name' | 'slug'>[]
   socialLinks: (SocialLink & { social: Pick<Social, 'id' | 'name' | 'iconUrl'> })[]
   body: Block[]
+  specialProject: SpecialProject | null
 }

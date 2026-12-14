@@ -13,6 +13,7 @@ import { PublicationScheduleControls, type EditorPublicationSchedule, type Edito
 interface MediaFile { id: string; key: string; filename: string; type: string }
 
 interface Props {
+  hideTitle?: boolean
   postId: string
   onDeleted: (id: string) => void
   sourcePlatforms: SourcePlatform[]
@@ -66,6 +67,7 @@ const LABEL = 'font-nav font-bold text-[10px] tracking-[0.1em] uppercase'
 const MUTED: React.CSSProperties = { color: 'rgba(255,255,255,0.5)', display: 'block', marginBottom: 6 }
 
 export function MetadataPanel({
+  hideTitle = false,
   postId,
   onDeleted,
   sourcePlatforms,
@@ -171,7 +173,7 @@ export function MetadataPanel({
         </div>
 
         {/* Title */}
-        <div>
+        {!hideTitle && <div>
           <label htmlFor="post-title" className={LABEL} style={MUTED}>Заголовок</label>
           <input
             id="post-title"
@@ -181,7 +183,7 @@ export function MetadataPanel({
             style={FIELD}
             className="font-display font-bold"
           />
-        </div>
+        </div>}
 
         {/* Slug */}
         <div>

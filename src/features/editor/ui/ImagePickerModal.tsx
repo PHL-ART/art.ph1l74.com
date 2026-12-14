@@ -14,9 +14,11 @@ interface Props {
   onClose: () => void
   /** Called with all selected images at once. */
   onInsert: (items: { key: string; src: string }[]) => void
+  single?: boolean
+  allowExternal?: boolean
 }
 
-export function ImagePickerModal({ open, onClose, onInsert }: Props) {
+export function ImagePickerModal({ open, onClose, onInsert, single = false, allowExternal = true }: Props) {
   const [files, setFiles] = useState<MediaFile[]>([])
   const [tab, setTab] = useState<'library' | 'upload' | 'link'>('library')
   const [progress, setProgress] = useState<{ current: number; total: number } | null>(null)
@@ -26,17 +28,28 @@ export function ImagePickerModal({ open, onClose, onInsert }: Props) {
   const [linkError, setLinkError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const linkInputRef = useRef<HTMLInputElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
 
   const mediaBase = useMediaBaseUrl()
 
   useEffect(() => {
     if (!open) return
+    if (!allowExternal) setTab(current => current === 'link' ? 'library' : current)
     setError(null)
     setLinkError(null)
     setLinkUrl('')
     setSelectedKeys(new Set())
-    fetch('/api/admin/media?type=IMAGE').then(r => r.json()).then(d => setFiles(d.files ?? []))
-  }, [open])
+    if (dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal()
+    const request = new AbortController()
+    fetch('/api/admin/media?type=IMAGE', { signal: request.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error('Не удалось открыть медиатеку')
+        const data = await response.json() as { files?: MediaFile[] }
+        setFiles(data.files ?? [])
+      })
+      .catch(() => { if (!request.signal.aborted) setError('Не удалось открыть медиатеку') })
+    return () => request.abort()
+  }, [open, allowExternal])
 
   useEffect(() => {
     if (open && tab === 'link') linkInputRef.current?.focus()
@@ -46,6 +59,7 @@ export function ImagePickerModal({ open, onClose, onInsert }: Props) {
 
   function toggleSelect(key: string) {
     setSelectedKeys(prev => {
+      if (single) return prev.has(key) ? new Set() : new Set([key])
       const next = new Set(prev)
       if (next.has(key)) next.delete(key)
       else next.add(key)
@@ -66,21 +80,26 @@ export function ImagePickerModal({ open, onClose, onInsert }: Props) {
     const selected = e.target.files
     if (!selected?.length) return
     setError(null)
-    const arr = Array.from(selected)
+    const arr = single ? Array.from(selected).slice(0, 1) : Array.from(selected)
     const inserted: { key: string; src: string }[] = []
-    for (let i = 0; i < arr.length; i++) {
-      setProgress({ current: i + 1, total: arr.length })
-      const result = await uploadToS3(arr[i])
-      if (result.success && result.key) {
-        inserted.push({ key: result.key, src: getMediaUrl(result.key, mediaBase) })
+    try {
+      for (let i = 0; i < arr.length; i++) {
+        setProgress({ current: i + 1, total: arr.length })
+        const result = await uploadToS3(arr[i])
+        if (result.success && result.key) {
+          inserted.push({ key: result.key, src: getMediaUrl(result.key, mediaBase) })
+        }
       }
+    } catch {
+      setError('Не удалось загрузить изображение')
+    } finally {
+      setProgress(null)
+      if (inputRef.current) inputRef.current.value = ''
     }
-    setProgress(null)
-    if (inputRef.current) inputRef.current.value = ''
     if (inserted.length > 0) {
       onInsert(inserted)
       onClose()
-    }
+    } else setError('Не удалось загрузить изображение')
   }
 
   async function handleInsertLink() {
@@ -109,14 +128,16 @@ export function ImagePickerModal({ open, onClose, onInsert }: Props) {
   }
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
-      <div style={{ background: '#0e0a0b', border: '1px solid rgba(255,255,255,0.12)', width: 640, maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}>
+    <dialog ref={dialogRef} aria-label="Выбор изображения" className="m-auto bg-transparent p-0 text-white backdrop:bg-black/70"
+      style={{ width: 'min(640px, calc(100% - 24px))' }}
+      onCancel={event => { event.preventDefault(); onClose() }}>
+      <div style={{ background: '#0e0a0b', border: '1px solid rgba(255,255,255,0.12)', maxHeight: '80dvh', display: 'flex', flexDirection: 'column' }}>
         <div className="flex items-center justify-between p-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
           <div className="flex gap-1">
-            {(['library', 'upload', 'link'] as const).map(t => (
+            {(['library', 'upload', 'link'] as const).filter(tab => allowExternal || tab !== 'link').map(t => (
               <button
                 key={t}
-                onClick={() => setTab(t)}
+                onClick={() => { setTab(t); setError(null) }}
                 className="font-nav font-bold text-[11px] tracking-[0.06em] uppercase"
                 style={{ padding: '6px 12px', background: tab === t ? 'rgba(255,255,255,0.08)' : 'transparent', border: 'none', color: tab === t ? '#fff' : 'rgba(255,255,255,0.45)', cursor: 'pointer' }}
               >
@@ -124,16 +145,19 @@ export function ImagePickerModal({ open, onClose, onInsert }: Props) {
               </button>
             ))}
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: 20 }}>×</button>
+          <button aria-label="Закрыть выбор изображения" onClick={onClose} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: 20 }}>×</button>
         </div>
 
         <div style={{ flex: 1, overflow: 'auto', padding: 16 }}>
+          {error && <p role="status" className="mb-2 font-body text-xs text-[#ff7568]">{error}</p>}
           {tab === 'library' && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 10 }}>
               {files.map(file => {
                 const isSelected = selectedKeys.has(file.key)
                 return (
-                  <div
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
                     key={file.id}
                     onClick={() => toggleSelect(file.key)}
                     style={{
@@ -159,35 +183,33 @@ export function ImagePickerModal({ open, onClose, onInsert }: Props) {
                     <div className="font-nav text-[9px]" style={{ padding: '4px 6px', color: 'rgba(255,255,255,0.5)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {file.filename}
                     </div>
-                  </div>
+                  </button>
                 )
               })}
             </div>
           )}
 
           {tab === 'upload' && (
-            <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 200, border: '2px dashed rgba(255,255,255,0.2)', cursor: uploading ? 'default' : 'pointer', gap: 12 }}>
+            <div className="relative" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 200, border: '2px dashed rgba(255,255,255,0.2)', gap: 12 }}>
               <span className="font-body font-light text-sm" style={{ color: 'rgba(255,255,255,0.5)' }}>
                 {uploading
                   ? `Загрузка ${progress.current} из ${progress.total}...`
                   : 'Нажмите для выбора файлов'}
               </span>
-              {error && (
-                <span className="font-body font-light text-xs" style={{ color: '#ff5a4a' }}>{error}</span>
-              )}
               <input
                 ref={inputRef}
                 type="file"
-                multiple
+                multiple={!single}
                 accept="image/*"
-                style={{ display: 'none' }}
+                aria-label={single ? 'Загрузить изображение' : 'Загрузить изображения'}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0 focus-visible:opacity-100"
                 onChange={handleUpload}
                 disabled={uploading}
               />
-            </label>
+            </div>
           )}
 
-          {tab === 'link' && (
+          {allowExternal && tab === 'link' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <p className="font-body font-light text-sm" style={{ color: 'rgba(255,255,255,0.5)', margin: 0 }}>
                 Вставьте прямую ссылку на изображение
@@ -254,6 +276,6 @@ export function ImagePickerModal({ open, onClose, onInsert }: Props) {
           </div>
         )}
       </div>
-    </div>
+    </dialog>
   )
 }

@@ -10,14 +10,17 @@ import { PhotoGallery } from './PhotoGallery'
 import { getPostUrl } from '@/shared/lib/getPostUrl'
 import type { GalleryPhoto } from '@/shared/lib/mediaImageProps'
 import { normalizePublicLink } from '@/shared/lib/publicLink'
+import { getMediaUrl } from '@/shared/lib/mediaUrl'
+import type { SpecialBlock } from '@/entities/post/specialProject'
+import { SpecialBlockView } from '../SpecialProject/SpecialBlockView'
 
-type AnyBlock = Block | { type: 'image'; key: string; alt?: string; caption?: string }
+type AnyBlock = Block | SpecialBlock | { type: 'image'; key: string; alt?: string; caption?: string }
 
-export function BlockRenderer({ blocks }: { blocks: AnyBlock[] }) {
+export function BlockRenderer({ blocks, mediaBase }: { blocks: AnyBlock[]; mediaBase?: string }) {
   const photos: GalleryPhoto[] = []
   function addPhoto(key: string, caption?: string): GalleryPhoto | null {
     if (!key?.trim()) return null
-    const src = normalizePublicLink(getPostUrl(key))
+    const src = normalizePublicLink(mediaBase === undefined ? getPostUrl(key) : getMediaUrl(key, mediaBase))
     if (!src) return null
     const url = new URL(src)
     const optimized = url.protocol === 'https:' && ['firsts3.ru', process.env.S3_ENDPOINT].includes(url.hostname)
@@ -46,6 +49,9 @@ export function BlockRenderer({ blocks }: { blocks: AnyBlock[] }) {
       case 'embed':     return <EmbedBlock     key={i} {...block} />
       case 'quote':     return <QuoteBlock     key={i} {...block} />
       case 'heading':   return <HeadingBlock   key={i} {...block} />
+      case 'ranking':
+      case 'card':
+      case 'cards':    return <SpecialBlockView key={i} block={block} mediaBase={mediaBase ?? ''} />
     }
   })
 

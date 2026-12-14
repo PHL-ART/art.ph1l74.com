@@ -62,7 +62,9 @@ it.skipIf(!databaseUrl)('backfills legacy schedules and preserves historical lin
     const { default: PostEditorPage } = await import('@/app/(admin)/admin/post/[id]/page')
     const overview = new Request('http://localhost/api/admin/posts?year=2026&month=12') as NextRequest
     const archive = new Request('http://localhost/api/admin/posts?mode=archive&status=PUBLISHED') as NextRequest
-    const draftId = await createDraft()
+    const draftId = 'legacy-draft'
+    await client.query(`INSERT INTO "Post" ("id", "slug", "title", "body", "updatedAt")
+      VALUES ('legacy-draft', 'legacy-draft', '', '{"blocks":[]}', '2026-12-07 12:00')`)
     await expect(PostEditorPage({ params: { id: draftId } })).rejects.toMatchObject({
       code: expect.stringMatching(/^P202[12]$/),
     })
@@ -71,6 +73,11 @@ it.skipIf(!databaseUrl)('backfills legacy schedules and preserves historical lin
     expect(await unavailable.json()).toMatchObject({ error: expect.stringContaining('схемы базы данных') })
 
     await client.query(await readMigration(migration))
+    await client.query(await readMigration('20261214120000_add_post_format'))
+    expect(await db.prisma.post.findUnique({ where: { id: draftId }, select: { format: true } }))
+      .toEqual({ format: 'ARTICLE' })
+    expect(await db.prisma.post.findUnique({ where: { id: await createDraft('SPECIAL') }, select: { format: true } }))
+      .toEqual({ format: 'SPECIAL' })
     await expect(PostEditorPage({ params: { id: draftId } })).resolves.toMatchObject({
       props: { post: { id: draftId, status: 'DRAFT', deliveries: [] } },
     })
