@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Manrope, Jost, Montserrat, Lora } from 'next/font/google'
+import { Manrope, Montserrat, Lora } from 'next/font/google'
 import '@/styles/globals.css'
 import { Analytics } from '@/shared/ui/Analytics'
 
@@ -9,15 +9,8 @@ const manrope = Manrope({
   variable: '--font-display',
 })
 
-const jost = Jost({
-  subsets: ['latin', 'cyrillic'],
-  weight: ['200', '300', '400', '700'],
-  variable: '--font-body',
-})
-
 const montserrat = Montserrat({
   subsets: ['latin', 'cyrillic'],
-  weight: ['600', '700'],
   variable: '--font-nav',
 })
 
@@ -48,7 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body
-        className={`${manrope.variable} ${jost.variable} ${montserrat.variable} ${lora.variable}`}
+        className={`${manrope.variable} ${montserrat.variable} ${lora.variable}`}
       >
         {children}
         <Analytics />

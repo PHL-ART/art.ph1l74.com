@@ -1,5 +1,7 @@
 'use client'
 
+import { ScrollArea } from '@mantine/core'
+
 import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { useCallback, useEffect, useState } from 'react'
@@ -48,7 +50,7 @@ function MediaFileCard({ file, src, isSelected, onSelect }: MediaFileCardProps) 
       style={{
         cursor: 'pointer',
         border: isSelected
-          ? '2px solid #ff3b30'
+          ? '2px solid var(--studio-action)'
           : '1px solid rgba(255,255,255,0.1)',
         background: 'rgba(255,255,255,0.03)',
         transition: 'border-color 0.12s',
@@ -167,8 +169,9 @@ export function MediaLibrary() {
         </div>
 
         {/* Основное тело: сетка + опциональный сайдбар */}
-        <div className="flex flex-1 min-h-0">
-          <div className="flex flex-col flex-1 overflow-auto p-8 gap-6">
+        <div className="flex min-h-0 flex-1 flex-col-reverse sm:flex-row">
+          <ScrollArea className="min-w-0 flex-1" type="auto" scrollbars="y" offsetScrollbars="present">
+          <div className="flex flex-col gap-6 p-4 sm:p-8">
             <MediaUploadZone onUploaded={fetchFiles} />
 
             {loading ? (
@@ -199,6 +202,7 @@ export function MediaLibrary() {
               </div>
             )}
           </div>
+          </ScrollArea>
 
           {/* Детальный сайдбар — виден только при выбранном файле */}
           <MediaSidebar

@@ -1,5 +1,6 @@
 import type { Post, Category, Tag, Social, SocialLink } from '../../generated/prisma'
 import type { SpecialProject } from './specialProject'
+import type { PhotoCollection } from './photoCollection'
 
 export type TextBlock      = { type: 'text';      html: string }
 export type PhotoBlock     = { type: 'photo';     s3Key: string; caption?: string }
@@ -11,7 +12,7 @@ export type HeadingBlock   = { type: 'heading';   level: 2 | 3; text: string }
 
 export type Block =
   | TextBlock | PhotoBlock | PhotoGridBlock | PanoramaBlock
-  | EmbedBlock | QuoteBlock | HeadingBlock
+  | EmbedBlock | QuoteBlock | HeadingBlock | PhotoCollection
 
 export type PostPreview = Pick<Post, 'id' | 'title' | 'slug' | 'coverImageKey' | 'publishedAt' | 'isFeatured' | 'body'> & {
   categories: Pick<Category, 'id' | 'name' | 'slug'>[]

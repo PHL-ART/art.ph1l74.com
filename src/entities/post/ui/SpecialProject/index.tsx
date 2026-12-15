@@ -62,7 +62,7 @@ export function SpecialProjectView({ title, project, coverImageKey, mediaBase, p
         {chapters.map(chapter => (
           <section key={chapter.id} id={chapter.id} data-special-chapter className={styles.chapter} aria-labelledby={`${chapter.id}-title`}>
             <h2 id={`${chapter.id}-title`} tabIndex={-1} className="font-display font-bold lowercase">{chapter.title}</h2>
-            <div className={styles.chapterContent}>
+            <div className={`${styles.chapterContent} special-copy`}>
               <BlockRenderer blocks={groupPhotos(chapter.blocks)} mediaBase={mediaBase} />
             </div>
           </section>

@@ -43,3 +43,24 @@ it('leaves the cached editor alone when saving fails', async () => {
   await expect(saveDraft('special', {})).resolves.toMatchObject({ success: false })
   expect(mocks.revalidate).not.toHaveBeenCalled()
 })
+
+it('updates article collection media without detaching files still used elsewhere in the article', async () => {
+  const body = { blocks: [
+    { type: 'image', key: 'keep.jpg' },
+    { type: 'photoCollection', layout: 'slideshow', photos: [{ key: 'new.jpg' }] },
+  ] }
+  mocks.findPost.mockResolvedValue({
+    format: 'ARTICLE', title: 'Статья', status: 'DRAFT',
+    body: { blocks: [{ type: 'photoCollection', layout: 'grid', photos: [
+      { key: 'keep.jpg' }, { key: 'remove.jpg' },
+    ] }] },
+  })
+  mocks.findMedia.mockResolvedValue([{ id: 'media-new' }])
+
+  await expect(saveDraft('article', { body })).resolves.toEqual({ success: true })
+  expect(mocks.findMedia).toHaveBeenCalledWith({ where: { key: { in: ['new.jpg'] }, type: 'IMAGE' }, select: { id: true } })
+  expect(mocks.update).toHaveBeenCalledWith({
+    where: { id: 'article' },
+    data: { body, mediaFiles: { connect: [{ id: 'media-new' }], disconnect: [{ key: 'remove.jpg' }] } },
+  })
+})

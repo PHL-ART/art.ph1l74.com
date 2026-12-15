@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { renderStudioTest } from '@/shared/ui/renderStudioTest'
 import { expect, it, vi } from 'vitest'
 import type { AdminPost } from '../types'
 import { ArchiveView } from './ArchiveView'
@@ -17,13 +18,16 @@ it('sends only checked rows with one replacement section and refreshes the archi
   const updated = posts.map((post, index) => index === 1 ? post : {
     ...post, categories: [{ slug: 'cinema', name: 'Кино' }], tags: [{ name: 'архив' }],
   })
-  mocks.fetchPosts.mockImplementation(async (query: string) => query === 'mode=taxonomy' ? {
-    categories: [{ id: 'texts', name: 'Тексты' }, { id: 'cinema', name: 'Кино' }],
-    tags: [{ id: 'archive', name: 'архив' }],
-  } : { posts: mocks.bulkEdit.mock.calls.length ? updated : posts })
+  const taxonomy = {
+    categories: [{ id: 'texts', slug: 'texts', name: 'Тексты' }, { id: 'cinema', slug: 'cinema', name: 'Кино' }],
+    tags: [{ id: 'archive', slug: 'archive', name: 'архив' }],
+  }
+  mocks.fetchPosts.mockImplementation(async (query: string) => query === 'mode=taxonomy'
+    ? taxonomy : { posts: mocks.bulkEdit.mock.calls.length ? updated : posts, total: posts.length, page: 1 })
   mocks.bulkEdit.mockResolvedValue({ success: true, count: 2 })
   const onBulkUpdated = vi.fn()
-  render(<ArchiveView selectedPostId={null} onSelectPost={vi.fn()} onDeleted={vi.fn()} onBulkUpdated={onBulkUpdated} />)
+  renderStudioTest(<ArchiveView selectedPostId={null} onSelectPost={vi.fn()} onDeleted={vi.fn()} onBulkUpdated={onBulkUpdated}
+    taxonomy={taxonomy} panelContext={{ tagOptions: taxonomy.tags, sourcePlatforms: [], onTagsSaved: vi.fn(), onLinksSaved: vi.fn() }} />)
 
   const table = within(await screen.findByRole('table'))
   fireEvent.click(table.getByRole('checkbox', { name: 'Выбрать все показанные материалы' }))
@@ -31,12 +35,12 @@ it('sends only checked rows with one replacement section and refreshes the archi
   const panel = within(screen.getByRole('region', { name: 'Массовое редактирование' }))
   const category = await panel.findByRole('textbox', { name: 'Раздел' })
   fireEvent.focus(category)
-  fireEvent.mouseDown(panel.getByText('Тексты'))
+  fireEvent.click(await screen.findByRole('option', { name: 'Тексты' }))
   fireEvent.click(category)
-  fireEvent.mouseDown(panel.getByText('Кино'))
-  expect(panel.queryByRole('button', { name: 'Убрать Тексты' })).not.toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('option', { name: 'Кино' }))
+  expect(category).toHaveValue('Кино')
   fireEvent.focus(panel.getByRole('textbox', { name: 'Добавить теги' }))
-  fireEvent.mouseDown(panel.getByText('архив'))
+  fireEvent.click(await screen.findByRole('option', { name: 'архив' }))
   fireEvent.click(panel.getByRole('button', { name: 'Применить · 2' }))
 
   await waitFor(() => expect(mocks.bulkEdit).toHaveBeenCalledWith({ postIds: ['0', '2'], categoryId: 'cinema', tagIds: ['archive'] }))

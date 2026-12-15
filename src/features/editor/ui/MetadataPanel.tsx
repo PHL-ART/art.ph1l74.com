@@ -1,5 +1,7 @@
 'use client'
 
+import { Badge, ScrollArea, Switch } from '@mantine/core'
+
 import { CrossPostingDialogButton } from './CrossPostingDialogButton'
 import { DeletePostButton, studioActionClass } from '@/features/admin/ui/DeletePostButton'
 
@@ -9,6 +11,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ComboboxSelect, type ComboboxOption } from './ComboboxSelect'
 import { SourceLinksEditor, type PostSourceLink, type SourcePlatform } from './SourceLinksEditor'
 import { PublicationScheduleControls, type EditorPublicationSchedule, type EditorDelivery } from './PublicationScheduleControls'
+import styles from './metadataPanel.module.css'
 
 interface MediaFile { id: string; key: string; filename: string; type: string }
 
@@ -52,19 +55,9 @@ interface Props {
   onChannelsChange: (slugs: string[]) => void
 }
 
-const FIELD: React.CSSProperties = {
-  width: '100%',
-  background: 'rgba(255,255,255,0.04)',
-  border: '1px solid rgba(255,255,255,0.12)',
-  color: '#fff',
-  padding: '9px 12px',
-  fontSize: 14,
-  fontFamily: 'inherit',
-  outline: 'none',
-}
-
 const LABEL = 'font-nav font-bold text-[10px] tracking-[0.1em] uppercase'
 const MUTED: React.CSSProperties = { color: 'rgba(255,255,255,0.5)', display: 'block', marginBottom: 6 }
+const tagFieldClasses = { input: styles.field, inputField: styles.tagInput }
 
 export function MetadataPanel({
   hideTitle = false,
@@ -140,7 +133,8 @@ export function MetadataPanel({
   }
 
   return (
-    <div className="flex w-full shrink-0 flex-col border-t border-white/[0.08] bg-[#0a0708] lg:h-full lg:w-[300px] lg:overflow-y-auto lg:border-l lg:border-t-0">
+    <ScrollArea type="auto" scrollbars="y" offsetScrollbars="present"
+      className="w-full shrink-0 border-t border-white/[0.08] bg-[#0a0708] lg:h-full lg:w-[300px] lg:border-l lg:border-t-0">
       {/* Scrollable content */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 20, padding: 20 }}>
 
@@ -149,7 +143,7 @@ export function MetadataPanel({
           <span
             style={{
               width: 6, height: 6, borderRadius: '50%',
-              background: saveStatus === 'saved' ? '#34c759' : saveStatus === 'saving' ? '#ff9500' : '#ff3b30',
+              background: saveStatus === 'saved' ? '#34c759' : saveStatus === 'saving' ? '#ff9500' : 'var(--studio-action)',
               flexShrink: 0,
             }}
           />
@@ -157,18 +151,7 @@ export function MetadataPanel({
             {saveLabel}
           </span>
           {isPublished && (
-            <span
-              className="font-nav font-bold text-[9px] tracking-[0.06em] uppercase"
-              style={{
-                marginLeft: 'auto',
-                background: 'rgba(52,199,89,0.15)',
-                color: '#34c759',
-                padding: '2px 6px',
-                borderRadius: 3,
-              }}
-            >
-              Опубликовано
-            </span>
+            <Badge color="green" size="xs" variant="light" ml="auto">Опубликовано</Badge>
           )}
         </div>
 
@@ -180,8 +163,7 @@ export function MetadataPanel({
             value={title}
             onChange={e => onTitleChange(e.target.value)}
             placeholder="Без названия"
-            style={FIELD}
-            className="font-display font-bold"
+            className={styles.field}
           />
         </div>}
 
@@ -192,8 +174,7 @@ export function MetadataPanel({
             id="post-slug"
             value={slug}
             onChange={e => onSlugChange(e.target.value)}
-            style={{ ...FIELD, fontSize: 12 }}
-            className="font-body"
+            className={`${styles.field} ${styles.slug}`}
           />
         </div>
 
@@ -201,11 +182,13 @@ export function MetadataPanel({
         <div>
           <span className={LABEL} style={MUTED}>Категории</span>
           <ComboboxSelect
+            label="Категории"
             value={selectedCategoryIds}
             onChange={onCategoryChange}
             options={allCategories}
             onCreateNew={onCreateCategory}
-            placeholder="Поиск или создать категорию..."
+            tagsClassNames={tagFieldClasses}
+            placeholder="Поиск или создание…"
           />
         </div>
 
@@ -213,42 +196,17 @@ export function MetadataPanel({
         <div>
           <span className={LABEL} style={MUTED}>Теги</span>
           <ComboboxSelect
+            label="Теги"
             value={selectedTagIds}
             onChange={onTagChange}
             options={allTags}
             onCreateNew={onCreateTag}
-            placeholder="Поиск или создать тег..."
+            tagsClassNames={tagFieldClasses}
+            placeholder="Поиск или создание…"
           />
         </div>
 
-        {/* isFeatured toggle */}
-        <div>
-          <label
-            style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', userSelect: 'none' }}
-          >
-            <div
-              onClick={() => onIsFeaturedChange(!isFeatured)}
-              style={{
-                width: 36, height: 20, borderRadius: 10, flexShrink: 0,
-                background: isFeatured ? '#ff3b30' : 'rgba(255,255,255,0.12)',
-                position: 'relative',
-                transition: 'background 0.2s',
-                cursor: 'pointer',
-              }}
-            >
-              <div style={{
-                position: 'absolute',
-                top: 3, left: isFeatured ? 18 : 3,
-                width: 14, height: 14, borderRadius: '50%',
-                background: '#fff',
-                transition: 'left 0.2s',
-              }} />
-            </div>
-            <span className={LABEL} style={{ color: 'rgba(255,255,255,0.5)', marginBottom: 0 }}>
-              На главной
-            </span>
-          </label>
-        </div>
+        <Switch label="На главной" checked={isFeatured} onChange={event => onIsFeaturedChange(event.currentTarget.checked)} />
 
         {/* Media library */}
         {mediaFiles.length > 0 && (
@@ -311,7 +269,7 @@ export function MetadataPanel({
       {/* Action buttons */}
       <div style={{ padding: '16px 20px', borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {publishError && (
-          <p className="font-nav text-[10px]" style={{ color: '#ff5a4a' }}>{publishError}</p>
+          <p className="font-nav text-[10px]" style={{ color: 'var(--studio-action-text)' }}>{publishError}</p>
         )}
 
         {!isPublished && <CrossPostingDialogButton providers={providers} channels={channelMap} onApply={onChannelsChange} />}
@@ -355,6 +313,6 @@ export function MetadataPanel({
           <DeletePostButton postId={postId} title={title} onDeleted={onDeleted} />
         </div>
       </div>
-    </div>
+    </ScrollArea>
   )
 }

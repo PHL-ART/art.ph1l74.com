@@ -1,4 +1,5 @@
 import { isSpecialBlock, readPostBlocks } from '@/entities/post/specialProject'
+import { isPhotoCollection } from '@/entities/post/photoCollection'
 
 type AnyBlock = {
   type: string
@@ -24,8 +25,9 @@ export function extractPhotoKeys(body: unknown, limit = Infinity): string[] {
       }
       continue
     }
-    const candidates = block.type === 'photoGrid' && Array.isArray(block.photos) ? block.photos : [block]
-    if (!['photo', 'panorama', 'image', 'photoGrid'].includes(block.type)) continue
+    const candidates: { s3Key?: string; key?: string }[] = isPhotoCollection(block) || (block.type === 'photoGrid' && Array.isArray(block.photos))
+      ? block.photos ?? [] : [block]
+    if (!['photo', 'panorama', 'image', 'photoGrid', 'photoCollection'].includes(block.type)) continue
     for (const photo of candidates) {
       const key = photo?.s3Key ?? photo?.key
       if (typeof key === 'string' && key) keys.push(key)

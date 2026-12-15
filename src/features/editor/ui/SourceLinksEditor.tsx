@@ -60,14 +60,14 @@ export function SourceLinksEditor({ postId, platforms, links, onChange }: {
 
   return (
     <>
-      <button type="button" className={studioPrimary} aria-haspopup="dialog" onClick={show}>Афтер-постинг</button>
+      <button type="button" className={studioPrimary} aria-haspopup="dialog" onClick={show}>Афтерпостинг</button>
       {draft && (
-        <StudioDialog title="Афтер-постинг" busy={pending} onClose={() => setDraft(null)}>
+        <StudioDialog title="Афтерпостинг" busy={pending} onClose={() => setDraft(null)}>
           <form onSubmit={event => { event.preventDefault(); void save() }}>
             <fieldset disabled={pending} className="grid min-w-0 gap-2">
               {platforms.map(platform => (
                 <label key={platform.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-stretch gap-2">
-                  <span className={`flex min-w-0 items-center break-words border border-white/15 px-2 py-2 font-nav text-[10px] font-bold uppercase ${draft[platform.id]?.trim() ? 'bg-[#ff3b30]' : 'bg-[#0a0708]'}`}>
+                  <span className={`flex min-w-0 items-center break-words border border-white/15 px-2 py-2 font-nav text-[10px] font-bold uppercase ${draft[platform.id]?.trim() ? 'bg-[var(--studio-action)]' : 'bg-[#0a0708]'}`}>
                     {platform.name}
                   </span>
                   <input aria-label={`Ссылка на публикацию в ${platform.name}`} type="url" value={draft[platform.id] ?? ''}
@@ -80,7 +80,7 @@ export function SourceLinksEditor({ postId, platforms, links, onChange }: {
               ))}
             </fieldset>
             {!platforms.length && <Link href="/admin/services" className="text-sm underline">Добавить сервисы</Link>}
-            {error && <p role="alert" className="mt-3 text-sm text-red-400">{error}</p>}
+            {error && <p role="alert" className="mt-3 text-sm text-[var(--studio-action-text)]">{error}</p>}
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <button type="button" disabled={pending} className={studioSecondary} onClick={() => setDraft(null)}>Отменить</button>
               <button type="submit" disabled={pending || !platforms.length} className={studioPrimary}>Сохранить</button>

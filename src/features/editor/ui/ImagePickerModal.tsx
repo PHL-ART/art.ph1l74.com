@@ -3,6 +3,8 @@
 import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { useEffect, useRef, useState } from 'react'
+import { ScrollArea } from '@mantine/core'
+import { StudioDialog } from '@/shared/ui/StudioDialog'
 import { uploadToS3 } from '@/features/media/lib/uploadToS3'
 import { registerMedia } from '@/features/media/actions/registerMedia'
 import { isSafeImageUrl } from '@/features/editor/lib/validateImageUrl'
@@ -16,11 +18,14 @@ interface Props {
   onInsert: (items: { key: string; src: string }[]) => void
   single?: boolean
   allowExternal?: boolean
+  libraryOnly?: boolean
+  initialKeys?: string[]
 }
 
-export function ImagePickerModal({ open, onClose, onInsert, single = false, allowExternal = true }: Props) {
+export function ImagePickerModal({ open, onClose, onInsert, single = false, allowExternal = true, libraryOnly = false, initialKeys }: Props) {
   const [files, setFiles] = useState<MediaFile[]>([])
-  const [tab, setTab] = useState<'library' | 'upload' | 'link'>('library')
+  const [activeTab, setTab] = useState<'library' | 'upload' | 'link'>('library')
+  const tab = libraryOnly ? 'library' : activeTab
   const [progress, setProgress] = useState<{ current: number; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
@@ -28,9 +33,9 @@ export function ImagePickerModal({ open, onClose, onInsert, single = false, allo
   const [linkError, setLinkError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const linkInputRef = useRef<HTMLInputElement>(null)
-  const dialogRef = useRef<HTMLDialogElement>(null)
 
   const mediaBase = useMediaBaseUrl()
+  const selectionOrder = libraryOnly ? Array.from(selectedKeys) : []
 
   useEffect(() => {
     if (!open) return
@@ -38,18 +43,17 @@ export function ImagePickerModal({ open, onClose, onInsert, single = false, allo
     setError(null)
     setLinkError(null)
     setLinkUrl('')
-    setSelectedKeys(new Set())
-    if (dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal()
+    setSelectedKeys(new Set(initialKeys))
     const request = new AbortController()
     fetch('/api/admin/media?type=IMAGE', { signal: request.signal })
       .then(async response => {
         if (!response.ok) throw new Error('Не удалось открыть медиатеку')
         const data = await response.json() as { files?: MediaFile[] }
-        setFiles(data.files ?? [])
+        if (!request.signal.aborted) setFiles(data.files ?? [])
       })
       .catch(() => { if (!request.signal.aborted) setError('Не удалось открыть медиатеку') })
     return () => request.abort()
-  }, [open, allowExternal])
+  }, [open, allowExternal, initialKeys])
 
   useEffect(() => {
     if (open && tab === 'link') linkInputRef.current?.focus()
@@ -68,9 +72,8 @@ export function ImagePickerModal({ open, onClose, onInsert, single = false, allo
   }
 
   function handleInsertSelected() {
-    const items = files
-      .filter(f => selectedKeys.has(f.key))
-      .map(f => ({ key: f.key, src: getMediaUrl(f.key, mediaBase) }))
+    const keys = libraryOnly ? selectionOrder : files.filter(file => selectedKeys.has(file.key)).map(file => file.key)
+    const items = keys.map(key => ({ key, src: getMediaUrl(key, mediaBase) }))
     if (items.length === 0) return
     onInsert(items)
     onClose()
@@ -128,15 +131,15 @@ export function ImagePickerModal({ open, onClose, onInsert, single = false, allo
   }
 
   return (
-    <dialog ref={dialogRef} aria-label="Выбор изображения" className="m-auto bg-transparent p-0 text-white backdrop:bg-black/70"
-      style={{ width: 'min(640px, calc(100% - 24px))' }}
-      onCancel={event => { event.preventDefault(); onClose() }}>
-      <div style={{ background: '#0e0a0b', border: '1px solid rgba(255,255,255,0.12)', maxHeight: '80dvh', display: 'flex', flexDirection: 'column' }}>
-        <div className="flex items-center justify-between p-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+    <StudioDialog title={libraryOnly ? 'Медиатека' : 'Выбор изображения'} size={640} busy={uploading} onClose={onClose}>
+        {!libraryOnly && <div className="mb-3 border-b border-white/10 pb-3">
           <div className="flex gap-1">
             {(['library', 'upload', 'link'] as const).filter(tab => allowExternal || tab !== 'link').map(t => (
               <button
                 key={t}
+                type="button"
+                disabled={uploading}
+                aria-pressed={tab === t}
                 onClick={() => { setTab(t); setError(null) }}
                 className="font-nav font-bold text-[11px] tracking-[0.06em] uppercase"
                 style={{ padding: '6px 12px', background: tab === t ? 'rgba(255,255,255,0.08)' : 'transparent', border: 'none', color: tab === t ? '#fff' : 'rgba(255,255,255,0.45)', cursor: 'pointer' }}
@@ -145,11 +148,10 @@ export function ImagePickerModal({ open, onClose, onInsert, single = false, allo
               </button>
             ))}
           </div>
-          <button aria-label="Закрыть выбор изображения" onClick={onClose} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: 20 }}>×</button>
-        </div>
+        </div>}
 
-        <div style={{ flex: 1, overflow: 'auto', padding: 16 }}>
-          {error && <p role="status" className="mb-2 font-body text-xs text-[#ff7568]">{error}</p>}
+        <ScrollArea.Autosize mah="62dvh" type="auto" offsetScrollbars="present" scrollbars="y">
+          {error && <p role="status" className="mb-2 font-body text-xs text-[var(--studio-action-text)]">{error}</p>}
           {tab === 'library' && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 10 }}>
               {files.map(file => {
@@ -162,7 +164,7 @@ export function ImagePickerModal({ open, onClose, onInsert, single = false, allo
                     onClick={() => toggleSelect(file.key)}
                     style={{
                       cursor: 'pointer',
-                      border: isSelected ? '2px solid #ff3b30' : '2px solid rgba(255,255,255,0.1)',
+                      border: isSelected ? '2px solid var(--studio-action)' : '2px solid rgba(255,255,255,0.1)',
                       position: 'relative',
                       transition: 'border-color 0.15s',
                     }}
@@ -170,14 +172,14 @@ export function ImagePickerModal({ open, onClose, onInsert, single = false, allo
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={getMediaUrl(file.key, mediaBase)} alt={file.filename} style={{ width: '100%', height: 90, objectFit: 'cover', display: 'block' }} />
                     {isSelected && (
-                      <div style={{
+                      <div aria-hidden="true" className="grid place-items-center text-[11px] font-bold text-white" style={{
                         position: 'absolute', top: 6, right: 6,
                         width: 20, height: 20, borderRadius: '50%',
-                        background: '#ff3b30', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        background: 'var(--studio-action)', display: 'flex', alignItems: 'center', justifyContent: 'center',
                       }}>
-                        <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                        {libraryOnly ? selectionOrder.indexOf(file.key) + 1 : <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
                           <path d="M2 5l2 2 4-4" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
+                        </svg>}
                       </div>
                     )}
                     <div className="font-nav text-[9px]" style={{ padding: '4px 6px', color: 'rgba(255,255,255,0.5)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -233,7 +235,7 @@ export function ImagePickerModal({ open, onClose, onInsert, single = false, allo
                 }}
               />
               {linkError && (
-                <span className="font-body font-light text-xs" style={{ color: '#ff5a4a' }}>{linkError}</span>
+                <span className="font-body font-light text-xs" style={{ color: 'var(--studio-action-text)' }}>{linkError}</span>
               )}
               {/* Preview */}
               {isSafeImageUrl(linkUrl.trim()) && (
@@ -249,7 +251,7 @@ export function ImagePickerModal({ open, onClose, onInsert, single = false, allo
               )}
             </div>
           )}
-        </div>
+        </ScrollArea.Autosize>
 
         {/* Footer */}
         {tab === 'library' && selectedKeys.size > 0 && (
@@ -257,9 +259,9 @@ export function ImagePickerModal({ open, onClose, onInsert, single = false, allo
             <button
               onClick={handleInsertSelected}
               className="font-nav font-bold text-[11px] tracking-[0.06em] uppercase"
-              style={{ background: '#ff3b30', color: '#fff', border: 'none', padding: '9px 20px', cursor: 'pointer' }}
+              style={{ background: 'var(--studio-action)', color: '#fff', border: 'none', padding: '9px 20px', cursor: 'pointer' }}
             >
-              Вставить {selectedKeys.size > 1 ? `(${selectedKeys.size})` : ''}
+              {initialKeys ? 'Применить' : 'Вставить'} {selectedKeys.size > 1 ? `(${selectedKeys.size})` : ''}
             </button>
           </div>
         )}
@@ -269,13 +271,12 @@ export function ImagePickerModal({ open, onClose, onInsert, single = false, allo
             <button
               onClick={handleInsertLink}
               className="font-nav font-bold text-[11px] tracking-[0.06em] uppercase"
-              style={{ background: '#ff3b30', color: '#fff', border: 'none', padding: '9px 20px', cursor: 'pointer' }}
+              style={{ background: 'var(--studio-action)', color: '#fff', border: 'none', padding: '9px 20px', cursor: 'pointer' }}
             >
               Вставить
             </button>
           </div>
         )}
-      </div>
-    </dialog>
+    </StudioDialog>
   )
 }

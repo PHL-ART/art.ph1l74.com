@@ -1,31 +1,26 @@
 'use client'
 
 import Link from 'next/link'
-import { DeletePostButton } from './DeletePostButton'
-
+import { Badge, Checkbox } from '@mantine/core'
+import type { ColumnDef } from '@tanstack/react-table'
 import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import type { AdminPost, ArchiveSort } from '@/features/admin/types'
 import { getPostPlatforms } from '@/features/admin/lib/getPostPlatforms'
+import { DeletePostButton } from './DeletePostButton'
+import { StudioTable } from './StudioTable'
 
 export interface ArchiveOrder {
   sort: ArchiveSort
   direction: 'asc' | 'desc'
 }
 
-const HEADER_CELLS = [
-  { label: 'Материал', sort: 'title' },
-  { label: 'Раздел' },
-  { label: 'Дата', sort: 'publishedAt' },
-  { label: 'Площадки' },
-  { label: 'Просмотры', sort: 'viewCount' },
-] as const
-
 interface Props {
   posts: AdminPost[]
-  onSelectPost?: (id: string) => void
+  onSelectPost: (id: string) => void
   selectedPostId?: string | null
   hideTitle?: boolean
+  hidePlatforms?: boolean
   onDeleted: (id: string) => void
   order?: ArchiveOrder
   onSort?: (sort: ArchiveSort) => void
@@ -37,151 +32,121 @@ interface Props {
   }
 }
 
-const checkboxClass = 'size-4 shrink-0 accent-[#d4372d] disabled:opacity-50'
-
-function PostCheckbox({ post, selection }: { post: AdminPost; selection: NonNullable<Props['selection']> }) {
-  return <input type="checkbox" className={checkboxClass}
-    aria-label={`Выбрать: ${post.title || 'Без названия'}`}
-    checked={selection.ids.has(post.id)} disabled={selection.disabled}
-    onClick={event => event.stopPropagation()}
-    onChange={event => selection.onToggle(post.id, event.target.checked)} />
-}
-
 function PostTags({ post }: { post: AdminPost }) {
-  return post.tags?.length ? <p className="mt-1 break-words text-xs text-white/65">{post.tags.map(tag => tag.name).join(' · ')}</p> : null
+  return post.tags?.length ? <div className="mt-1 flex flex-wrap gap-1">
+    {post.tags.map(tag => <Badge key={tag.id ?? tag.name} size="xs" color="dark.3" variant="outline">{tag.name}</Badge>)}
+  </div> : null
 }
 
-function CoverThumb({ post, size }: { post: AdminPost; size: number }) {
+function CoverThumb({ post }: { post: AdminPost }) {
   const mediaBase = useMediaBaseUrl()
   const src = post.coverImageKey ? getMediaUrl(post.coverImageKey, mediaBase) : null
-  return (
-    <div style={{ width: size, height: size, flexShrink: 0, backgroundSize: 'cover', backgroundPosition: 'center', backgroundImage: src ? `url(${src})` : undefined, background: src ? undefined : 'linear-gradient(135deg,#ff3b30,#7a1d18)', border: '1px solid rgba(255,255,255,0.14)' }} />
-  )
+  return <div aria-hidden="true" className="size-[38px] shrink-0 border border-white/15 bg-white/5 bg-cover bg-center"
+    style={src ? { backgroundImage: `url(${src})` } : undefined} />
 }
 
 function PostPlatforms({ post }: { post: AdminPost }) {
   const platforms = getPostPlatforms(post)
-  if (!platforms.length) return <span aria-label="Нет сохранённых ссылок">—</span>
-  return (
-    <span>{platforms.map(platform => platform.social.name).join(', ')}</span>
-  )
+  return platforms.length ? <span className="break-words">{platforms.map(platform => platform.social.name).join(', ')}</span>
+    : <span aria-label="Нет сохранённых ссылок">—</span>
 }
 
-export function AdminArchive({ posts, onSelectPost, selectedPostId, hideTitle, onDeleted, order, onSort, selection }: Props) {
+function Actions({ post, onDeleted }: { post: AdminPost; onDeleted: Props['onDeleted'] }) {
+  return <div className="flex items-center justify-end gap-1">
+    <Link href={`/admin/post/${post.id}`} aria-label={`Редактировать: ${post.title || 'Без названия'}`} title="Редактировать"
+      onClick={event => event.stopPropagation()}
+      className="grid size-8 shrink-0 place-items-center text-white/55 hover:text-white">
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="m4 20 4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20Zm10-13 3 3" />
+      </svg>
+    </Link>
+    <DeletePostButton inline postId={post.id} title={post.title} onDeleted={onDeleted} />
+  </div>
+}
+
+function postDate(post: AdminPost, short = false) {
+  return post.publishedAt ? new Date(post.publishedAt).toLocaleDateString('ru', {
+    day: 'numeric', month: 'long', year: short ? undefined : 'numeric',
+  }) : '—'
+}
+
+export function AdminArchive({ posts, onSelectPost, selectedPostId, hideTitle, hidePlatforms, onDeleted, order, onSort, selection }: Props) {
   const allChecked = !!selection && posts.length > 0 && posts.every(post => selection.ids.has(post.id))
   const mixed = !!selection && !allChecked && posts.some(post => selection.ids.has(post.id))
   const toggleAll = selection && {
-    type: 'checkbox' as const,
     checked: allChecked,
+    indeterminate: mixed,
     disabled: selection.disabled,
-    onChange: (event: React.ChangeEvent<HTMLInputElement>) => selection.onToggleAll(event.target.checked),
-    ref: (element: HTMLInputElement | null) => { if (element) element.indeterminate = mixed },
-    className: checkboxClass,
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => selection.onToggleAll(event.currentTarget.checked),
   }
-  return (
-    <div>
-      {!hideTitle && (
-        <div className="flex items-baseline justify-between mb-3">
-          <h2 className="font-display font-bold text-base m-0">Архив постов</h2>
-          <span className="font-nav font-bold text-[10px] tracking-[0.07em] uppercase" style={{ color: 'rgba(255,255,255,0.45)' }}>
-            {posts.length} материал{posts.length === 1 ? '' : posts.length < 5 ? 'а' : 'ов'}
-          </span>
+
+  function postCheckbox(post: AdminPost) {
+    return selection && <Checkbox size="xs" aria-label={`Выбрать: ${post.title || 'Без названия'}`}
+      checked={selection.ids.has(post.id)} disabled={selection.disabled}
+      onClick={event => event.stopPropagation()}
+      onChange={event => selection.onToggle(post.id, event.currentTarget.checked)} />
+  }
+
+  function title(post: AdminPost) {
+    return <button type="button" aria-pressed={selectedPostId === post.id}
+      className="break-words text-left text-sm font-bold hover:underline" onClick={event => {
+        event.stopPropagation()
+        onSelectPost(post.id)
+      }}>{post.title || 'Без названия'}</button>
+  }
+
+  function sortHeader(label: string, id: ArchiveSort) {
+    return onSort ? <button type="button" className="whitespace-nowrap uppercase hover:text-white" onClick={() => onSort(id)}>
+      {label} <span aria-hidden="true">{order?.sort === id ? order.direction === 'asc' ? '↑' : '↓' : '↕'}</span>
+    </button> : label
+  }
+
+  const columns: ColumnDef<AdminPost>[] = [
+    { accessorKey: 'title', header: () => sortHeader('Материал', 'title'), cell: ({ row: { original: post } }) =>
+      <div className="flex min-w-32 items-center gap-3">
+        <CoverThumb post={post} />
+        <div className="min-w-0">{title(post)}<PostTags post={post} /></div>
+      </div> },
+    { id: 'category', header: 'Раздел', cell: ({ row }) => <span className="text-sm text-white/75">{row.original.categories.map(item => item.name).join(', ') || '—'}</span> },
+    { accessorKey: 'publishedAt', header: () => sortHeader('Дата', 'publishedAt'), cell: ({ row }) => <span className="text-sm text-white/70">{postDate(row.original)}</span> },
+    { accessorKey: 'viewCount', header: () => sortHeader('Просмотры', 'viewCount'), cell: ({ row }) => <span className="text-sm tabular-nums text-white/65">{row.original.viewCount.toLocaleString('ru')}</span> },
+    { id: 'actions', header: () => <span className="sr-only">Действия</span>, cell: ({ row }) => <Actions post={row.original} onDeleted={onDeleted} /> },
+  ]
+  if (!hidePlatforms) columns.splice(3, 0, {
+    id: 'platforms', header: 'Площадки', cell: ({ row }) => <span className="text-sm text-white/70"><PostPlatforms post={row.original} /></span>,
+  })
+  if (toggleAll) columns.unshift({
+    id: 'select', header: () => <Checkbox size="xs" {...toggleAll} aria-label="Выбрать все показанные материалы" />,
+    cell: ({ row }) => postCheckbox(row.original),
+  })
+
+  return <div className="min-w-0">
+    {!hideTitle && <div className="mb-3 flex items-baseline justify-between gap-2">
+      <h2 className="text-base font-bold">Архив постов</h2>
+      <span className="text-xs text-white/60">{posts.length}</span>
+    </div>}
+    <StudioTable rows={posts} columns={columns} onSelect={onSelectPost} selectedId={selectedPostId}
+      checkedIds={selection?.ids} className="hidden lg:block"
+      sorting={order ? [{ id: order.sort, desc: order.direction === 'desc' }] : undefined} />
+    <div className="flex flex-col gap-2.5 lg:hidden">
+      {toggleAll && <Checkbox size="xs" {...toggleAll} label="Выбрать все показанные материалы" />}
+      {posts.map(post => <div key={post.id} className={`flex items-center gap-2.5 border border-white/10 p-2.5
+        ${post.id === selectedPostId || selection?.ids.has(post.id) ? 'bg-[var(--studio-action-muted)]' : 'bg-white/[0.03]'}`}>
+        {postCheckbox(post)}
+        <CoverThumb post={post} />
+        <div className="min-w-0 flex-1">
+          {title(post)}
+          <div className="mt-1 flex flex-wrap gap-x-2 text-xs text-white/65">
+            <span>{post.categories[0]?.name ?? '—'}</span><span>{postDate(post, true)}</span>
+          </div>
+          <PostTags post={post} />
+          {!hidePlatforms && <div className="mt-1 text-xs text-white/65"><PostPlatforms post={post} /></div>}
         </div>
-      )}
-
-      <div className="hidden overflow-x-auto border border-white/10 lg:block">
-        <table className="w-full border-collapse text-left">
-          <thead className="bg-white/[0.04] font-nav text-[10px] font-bold uppercase tracking-wider text-white/55">
-            <tr>
-              {toggleAll && <th scope="col" className="w-10 pl-4">
-                <input {...toggleAll} aria-label="Выбрать все показанные материалы" />
-              </th>}
-              {HEADER_CELLS.map(cell => {
-                const sort = 'sort' in cell ? cell.sort : undefined
-                const active = sort && order?.sort === sort
-                return (
-                  <th scope="col" key={cell.label}
-                    aria-sort={active ? (order.direction === 'asc' ? 'ascending' : 'descending') : undefined}
-                    className={`px-2 py-3 first:pl-4 ${sort === 'viewCount' ? 'text-right' : ''}`}>
-                    {sort && onSort ? (
-                      <button type="button" className="whitespace-nowrap uppercase hover:text-white" onClick={() => onSort(sort)}>
-                        {cell.label} <span aria-hidden="true">{active ? (order.direction === 'asc' ? '↑' : '↓') : '↕'}</span>
-                      </button>
-                    ) : cell.label}
-                  </th>
-                )
-              })}
-              <th scope="col" className="w-[84px]"><span className="sr-only">Действия</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {posts.map(post => (
-              <tr key={post.id} onClick={() => onSelectPost?.(post.id)}
-                className={`border-t border-white/[0.07] ${onSelectPost ? 'cursor-pointer hover:bg-white/[0.03]' : ''} ${selectedPostId === post.id || selection?.ids.has(post.id) ? 'bg-[#ff3b30]/10' : ''}`}>
-                {selection && <td className="pl-4"><PostCheckbox post={post} selection={selection} /></td>}
-                <td className="py-3 pl-4 pr-2">
-                  <div className="flex items-center gap-3">
-                    <CoverThumb post={post} size={38} />
-                    <div className="min-w-0">
-                      <button type="button" aria-pressed={order ? selectedPostId === post.id : undefined} className="break-words text-left font-display text-sm font-bold hover:underline" onClick={event => {
-                        event.stopPropagation()
-                        onSelectPost?.(post.id)
-                      }}>{post.title || 'Без названия'}</button>
-                      <PostTags post={post} />
-                    </div>
-                  </div>
-                </td>
-                <td className="px-2 text-sm text-white/75">{post.categories.map(category => category.name).join(', ') || '—'}</td>
-                <td className="px-2 text-sm text-white/70">{post.publishedAt ? new Date(post.publishedAt).toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'}</td>
-                <td className="px-2 text-sm text-white/70"><PostPlatforms post={post} /></td>
-                <td className="px-2 text-right text-sm tabular-nums text-white/60">{post.viewCount.toLocaleString('ru')}</td>
-                <td className="pr-3"><DeletePostButton inline postId={post.id} title={post.title} onDeleted={onDeleted} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Mobile list */}
-      <div className="lg:hidden flex flex-col gap-2.5">
-        {toggleAll && <label className="flex min-h-11 items-center gap-3 text-sm text-white/75">
-          <input {...toggleAll} /> Выбрать все показанные материалы
-        </label>}
-        {posts.map(post => {
-          const date = post.publishedAt
-            ? new Date(post.publishedAt).toLocaleDateString('ru', { day: 'numeric', month: 'long' })
-            : '—'
-          const isSelected = post.id === selectedPostId || selection?.ids.has(post.id)
-          return (
-            <div
-              key={post.id}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 12,
-                background: isSelected ? 'rgba(255,59,48,0.06)' : 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.1)', padding: '11px 13px',
-                cursor: onSelectPost ? 'pointer' : undefined,
-              }}
-            >
-              {selection && <PostCheckbox post={post} selection={selection} />}
-              <CoverThumb post={post} size={36} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <Link href={`/admin/post/${post.id}`} aria-label={`Редактировать: ${post.title || 'Без названия'}`}
-                  className="inline-flex min-h-8 max-w-full items-center break-words font-display text-sm font-bold hover:underline">{post.title || 'Без названия'}</Link>
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="font-nav font-bold text-[9px] tracking-[0.05em] uppercase" style={{ color: '#ff5a4a' }}>{post.categories[0]?.name ?? '—'}</span>
-                  <span className="font-body font-light text-[11px]" style={{ color: 'rgba(255,255,255,0.5)' }}>{date}</span>
-                </div>
-                <PostTags post={post} />
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5, flexShrink: 0 }}>
-                <span className="font-display font-bold text-[13px]" style={{ color: 'rgba(255,255,255,0.5)' }}>{post.viewCount.toLocaleString('ru')}</span>
-                <span className="max-w-28 break-words text-right text-xs text-white/70"><PostPlatforms post={post} /></span>
-                <DeletePostButton postId={post.id} title={post.title} onDeleted={onDeleted} inline />
-              </div>
-            </div>
-          )
-        })}
-      </div>
+        <div className="grid justify-items-end gap-1">
+          <span className="text-xs tabular-nums text-white/65">{post.viewCount.toLocaleString('ru')}</span>
+          <Actions post={post} onDeleted={onDeleted} />
+        </div>
+      </div>)}
     </div>
-  )
+  </div>
 }

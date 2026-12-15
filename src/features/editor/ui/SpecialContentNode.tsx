@@ -1,6 +1,7 @@
 'use client'
 
 import { Node } from '@tiptap/core'
+import { ScrollArea } from '@mantine/core'
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
 import { isSpecialBlock, newSpecialCard, type SpecialBlock } from '@/entities/post/specialProject'
 import { SpecialCardEditor } from './SpecialCardEditor'
@@ -36,6 +37,19 @@ function SpecialBlockEditor({ node, updateAttributes, deleteNode, getPos, editor
       update({ ...current, items: current.items.map((item, currentIndex) => currentIndex === index ? { ...item, imageKey: key } : item) })
     })
   }
+  const cards = block.type === 'ranking' ? null : block.items.map((item, index) => (
+    <div key={index} className="flex min-w-0 flex-col">
+      <SpecialCardEditor compact={block.type === 'cards'} item={item} onChooseImage={() => chooseImage(index)}
+        onChange={next => update({ ...block, items: block.items.map((entry, current) => current === index ? next : entry) })}
+        onRemove={block.type === 'cards' ? () => update({ ...block, items: block.items.filter((_, current) => index !== current) }) : undefined} />
+      {block.type === 'cards' && <div className="flex gap-1 pt-1">
+        <button type="button" className={specialAction} aria-label={`Переместить карточку ${index + 1} левее`} disabled={index === 0}
+          onClick={() => moveItem(index, -1)}>←</button>
+        <button type="button" className={specialAction} aria-label={`Переместить карточку ${index + 1} правее`} disabled={index === block.items.length - 1}
+          onClick={() => moveItem(index, 1)}>→</button>
+      </div>}
+    </div>
+  ))
   return (
     <NodeViewWrapper className="my-4" contentEditable={false} role="group" aria-label={label}>
       <div className="mb-1 flex items-center justify-between gap-2 font-nav text-[11px] uppercase text-white/65">
@@ -46,21 +60,14 @@ function SpecialBlockEditor({ node, updateAttributes, deleteNode, getPos, editor
         <RankingEditor items={block.items} onChange={items => update({ ...block, items })} />
       ) : (
         <>
-          <div className={block.type === 'cards' ? `${styles.cardRow} scrollbar-without-buttons` : 'min-w-0'}>
-            {block.items.map((item, index) => <div key={index} className="flex min-w-0 flex-col">
-              <SpecialCardEditor compact={block.type === 'cards'} item={item} onChooseImage={() => chooseImage(index)}
-                onChange={next => update({ ...block, items: block.items.map((entry, current) => current === index ? next : entry) })}
-                onRemove={block.type === 'cards' ? () => update({ ...block, items: block.items.filter((_, current) => index !== current) }) : undefined} />
-              {block.type === 'cards' && <div className="flex gap-1 pt-1">
-                <button type="button" className={specialAction} aria-label={`Переместить карточку ${index + 1} левее`} disabled={index === 0}
-                  onClick={() => moveItem(index, -1)}>←</button>
-                <button type="button" className={specialAction} aria-label={`Переместить карточку ${index + 1} правее`} disabled={index === block.items.length - 1}
-                  onClick={() => moveItem(index, 1)}>→</button>
-              </div>}
-            </div>)}
-          </div>
-          {block.type === 'cards' && <button type="button" className={specialAction}
-            onClick={() => update({ ...block, items: [...block.items, newSpecialCard()] })}>Добавить карточку</button>}
+          {block.type === 'cards' ? <>
+            <ScrollArea type="auto" scrollbars="x" classNames={{ viewport: styles.cardViewport }}
+              viewportProps={{ tabIndex: 0, 'aria-label': 'Порядок карточек' }}>
+              <div className={styles.cardRow}>{cards}</div>
+            </ScrollArea>
+            <button type="button" className={specialAction}
+              onClick={() => update({ ...block, items: [...block.items, newSpecialCard()] })}>Добавить карточку</button>
+          </> : cards}
         </>
       )}
     </NodeViewWrapper>

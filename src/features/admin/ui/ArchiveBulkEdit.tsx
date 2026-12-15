@@ -59,7 +59,7 @@ export function ArchiveBulkEdit({ postIds, disabled, busy, onBusyChange, mobileO
       <form className="grid gap-4" onSubmit={submit} aria-busy={busy}>
         {inDialog && <p className="text-sm text-white/75">Выбрано {postIds.length}</p>}
         {taxonomyError && (
-          <p role="alert" className="text-sm text-red-400">
+          <p role="alert" className="text-sm text-[var(--studio-action-text)]">
             {taxonomyError}{' '}
             <button type="button" className="underline" onClick={() => setRevision(value => value + 1)}>Повторить</button>
           </p>
@@ -79,7 +79,7 @@ export function ArchiveBulkEdit({ postIds, disabled, busy, onBusyChange, mobileO
             <p className="text-xs text-white/65">Существующие теги сохранятся.</p>
           </div>
         </>}
-        {saveError && <p role="alert" className="text-sm text-red-400">{saveError}</p>}
+        {saveError && <p role="alert" className="text-sm text-[var(--studio-action-text)]">{saveError}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={studioPrimary}
             disabled={locked || !taxonomy || (!category.length && !tags.length)}>

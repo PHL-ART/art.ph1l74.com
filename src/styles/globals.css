@@ -4,10 +4,15 @@
 
 :root {
   --studio-action: oklch(51% 0.2 27);
+  --studio-action-hover: #a02622;
+  --studio-action-text: color-mix(in srgb, var(--studio-action) 57%, white);
+  --studio-action-muted: color-mix(in srgb, var(--studio-action) 15%, transparent);
   --studio-panel: #181415;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+.studio,
+.studio-dialog {
   /* From tokens/colors.css — dark world */
   --color-bg:        #0e0a0b;
   --color-bg-footer: #0a0708;
@@ -44,9 +49,20 @@
   --color-dot:       #797575;
 }
 
-body {
+html body {
   background-color: var(--color-bg);
   color: var(--color-text);
+  font-family: var(--font-nav, sans-serif);
+}
+
+.studio .font-display {
+  font-family: var(--font-nav, sans-serif);
+}
+
+.studio .ProseMirror h2,
+.studio .ProseMirror h3,
+.studio .ProseMirror p[data-is-lead="true"] {
+  font-family: var(--font-article, Georgia, serif);
 }
 
 /* Theme-aware logo swap */
@@ -103,20 +119,49 @@ body {
 
 /* TipTap editor */
 .ProseMirror {
-  font-family: var(--font-jost, sans-serif);
+  font-family: var(--font-article, Georgia, serif);
   font-size: 16px;
   line-height: 1.7;
   color: rgba(255,255,255,0.9);
 }
 .ProseMirror p { margin: 0 0 1em; }
-.ProseMirror h2 { font-family: var(--font-manrope, sans-serif); font-size: 24px; font-weight: 700; margin: 1.5em 0 0.5em; }
-.ProseMirror h3 { font-family: var(--font-manrope, sans-serif); font-size: 18px; font-weight: 700; margin: 1.2em 0 0.4em; }
+.ProseMirror h2 { font-family: var(--font-display, sans-serif); font-size: 24px; font-weight: 700; margin: 1.5em 0 0.5em; }
+.ProseMirror h3 { font-family: var(--font-display, sans-serif); font-size: 18px; font-weight: 700; margin: 1.2em 0 0.4em; }
 .ProseMirror blockquote { border-left: 3px solid #ff3b30; padding-left: 16px; color: rgba(255,255,255,0.6); margin: 1em 0; }
-.ProseMirror p[data-is-lead="true"] { font-family: var(--font-manrope, sans-serif); font-size: 22px; font-weight: 700; line-height: 1.3; }
+.ProseMirror p[data-is-lead="true"] { font-family: var(--font-display, sans-serif); font-size: 22px; font-weight: 700; line-height: 1.3; }
 .ProseMirror img { max-width: 100%; height: auto; display: block; margin: 1.5em 0; transition: outline 0.1s, opacity 0.1s; }
 .phl-editor :is(ul, ol) { margin-block: 0.75em; padding-inline-start: 1.5em; }
 .phl-editor ul { list-style: disc; }
 .phl-editor ol { list-style: decimal; }
+
+:is(.special-copy .article-copy, .phl-editor.special-copy) > :is(ul, ol) {
+  --list-indent: 1.6em;
+  padding-inline-start: var(--list-indent);
+  border-block: 1px solid var(--color-hairline);
+  font-family: var(--font-article, Georgia, serif);
+}
+
+:is(.special-copy .article-copy, .phl-editor.special-copy) > :is(ul, ol) > li {
+  position: relative;
+  padding-block: .55em;
+}
+
+:is(.special-copy .article-copy, .phl-editor.special-copy) > :is(ul, ol) > li + li::before {
+  content: '';
+  position: absolute;
+  inset-inline: calc(-1 * var(--list-indent)) 0;
+  inset-block-start: 0;
+  border-block-start: 1px solid var(--color-hairline);
+  pointer-events: none;
+}
+
+:is(.special-copy .article-copy, .phl-editor.special-copy) > :is(ul, ol) > li::marker {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.phl-editor.special-copy > :is(ul, ol) > li > :last-child { margin-block-end: 0; }
+
 .ProseMirror img.ProseMirror-selectednode { outline: 2px solid #ff3b30; outline-offset: 2px; opacity: 0.88; }
 /* Image highlighted when inside a TextSelection range */
 .ProseMirror img.phl-image-in-selection { outline: 2px solid rgba(255,59,48,0.7); outline-offset: 2px; opacity: 0.82; }

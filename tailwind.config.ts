@@ -20,7 +20,7 @@ export default {
       },
       fontFamily: {
         display:   ['var(--font-display)', 'sans-serif'],
-        body:      ['var(--font-body)', 'sans-serif'],
+        body:      ['var(--font-nav)', 'sans-serif'],
         nav:       ['var(--font-nav)', 'sans-serif'],
         editorial: ['var(--font-editorial)', 'serif'],
       },
