@@ -1,6 +1,7 @@
 import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
+import { renderStudioTest } from '@/shared/ui/renderStudioTest'
 import { expect, it, vi } from 'vitest'
 import { readSpecialProject, specialPublicationError } from '@/entities/post/specialProject'
 import { extractPhotoKeys } from '@/shared/lib/extractFirstPhoto'
@@ -58,13 +59,13 @@ it('inserts another collection after a selected gallery without replacing it', (
 
 it('offers the four media blocks and passes the selected type to the editor', () => {
   const select = vi.fn()
-  render(<InsertPhotoMenu onSelect={select} />)
+  renderStudioTest(<InsertPhotoMenu onSelect={select} />)
   const trigger = screen.getByRole('button', { name: 'Картинки' })
   fireEvent.click(trigger)
   for (const name of ['Фотография', 'Карусель', 'Галерея-сетка', 'Слайдшоу']) {
-    expect(screen.getByRole('button', { name })).toBeVisible()
+    expect(screen.getByRole('menuitem', { name })).toBeVisible()
   }
-  fireEvent.click(screen.getByRole('button', { name: 'Слайдшоу' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Слайдшоу' }))
   expect(select).toHaveBeenCalledWith('slideshow')
   expect(trigger).toHaveAttribute('aria-expanded', 'false')
 })

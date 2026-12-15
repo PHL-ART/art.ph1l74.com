@@ -1,5 +1,7 @@
 'use client'
 
+import { ScrollArea } from '@mantine/core'
+
 import type { SpecialChapter, SpecialProject } from '@/entities/post/specialProject'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
@@ -29,7 +31,9 @@ export function SpecialProjectSidebar(props: Props) {
   const { list, dropIndex, grip } = useSortableRows<HTMLOListElement>((from, to) => props.onMove(project.chapters[from].id, to))
 
   return (
-    <aside aria-label="Спецпроект" className="shrink-0 border-white/10 bg-[#0a0708] p-4 lg:w-[245px] lg:overflow-auto lg:border-r">
+    <ScrollArea type="auto" offsetScrollbars="present" scrollbars="y" component="aside" aria-label="Спецпроект"
+      className="shrink-0 border-white/10 bg-[#0a0708] lg:w-[245px] lg:border-r">
+      <div className="p-4">
       <details className="border-b border-white/10 pb-3">
         <summary className="cursor-pointer font-nav text-[11px] font-bold uppercase">Параметры выпуска</summary>
         <div className="mt-3 grid gap-2 text-sm">
@@ -71,6 +75,7 @@ export function SpecialProjectSidebar(props: Props) {
         </div>
       </details>
       <button type="button" className={specialAction} onClick={props.onPreview}>Предпросмотр</button>
-    </aside>
+      </div>
+    </ScrollArea>
   )
 }

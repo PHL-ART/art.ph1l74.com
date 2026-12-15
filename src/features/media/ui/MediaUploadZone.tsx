@@ -43,11 +43,11 @@ export function MediaUploadZone({ onUploaded }: Props) {
         }}
         onClick={() => !uploading && inputRef.current?.click()}
         style={{
-          border: `2px dashed ${dragging ? '#ff3b30' : 'rgba(255,255,255,0.2)'}`,
+          border: `2px dashed ${dragging ? 'var(--studio-action)' : 'rgba(255,255,255,0.2)'}`,
           padding: '32px 24px',
           textAlign: 'center',
           cursor: uploading ? 'default' : 'pointer',
-          background: dragging ? 'rgba(255,59,48,0.06)' : 'transparent',
+          background: dragging ? 'color-mix(in srgb, var(--studio-action) 6%, transparent)' : 'transparent',
           transition: 'all 0.15s',
         }}
       >
@@ -66,7 +66,7 @@ export function MediaUploadZone({ onUploaded }: Props) {
         </div>
       </div>
       {error && (
-        <div className="font-body font-light text-xs mt-2" style={{ color: '#ff5a4a' }}>
+        <div className="font-body font-light text-xs mt-2" style={{ color: 'var(--studio-action-text)' }}>
           {error}
         </div>
       )}

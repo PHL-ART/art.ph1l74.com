@@ -67,7 +67,7 @@ export function AdminCalendar({ posts, year, month, selectedPostId, onSelectPost
               <div className="hidden lg:flex flex-col gap-1.5">
                 {day.posts.map(post => (
                   <div key={post.id} className="min-w-0">
-                    <button data-calendar-post aria-pressed={post.id === selectedPostId} aria-label={post.title || 'Без названия'} onClick={() => onSelectPost(post.id)} className="box-border w-full text-left" style={{ cursor: 'pointer', minWidth: 0, background: 'rgba(255,255,255,0.05)', padding: '5px 7px', display: 'flex', flexDirection: 'column', gap: 2, boxShadow: post.id === selectedPostId ? 'inset 0 0 0 1px #ff3b30' : 'none' }}>
+                    <button data-calendar-post aria-pressed={post.id === selectedPostId} aria-label={post.title || 'Без названия'} onClick={() => onSelectPost(post.id)} className="box-border w-full text-left" style={{ cursor: 'pointer', minWidth: 0, background: 'rgba(255,255,255,0.05)', padding: '5px 7px', display: 'flex', flexDirection: 'column', gap: 2, boxShadow: post.id === selectedPostId ? 'inset 0 0 0 1px var(--studio-action)' : 'none' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                         <span style={{ width: 6, height: 6, borderRadius: '50%', flexShrink: 0, background: STATUS_COLOR[post.status] ?? STATUS_COLOR.DRAFT }} />
                         <span className="font-body font-light text-[10px]" style={{ color: 'rgba(255,255,255,0.6)' }}>{post.status === 'PUBLISHED' ? formatTime(post.publishedAt) : formatTime(post.scheduledAt)}</span>
@@ -81,7 +81,7 @@ export function AdminCalendar({ posts, year, month, selectedPostId, onSelectPost
                 <span className="font-display font-bold text-[11px]" style={{ color: day.isCurrentMonth ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.22)' }}>{day.num}</span>
                 <div style={{ display: 'flex', gap: 3 }}>
                   {day.posts.map(post => (
-                    <button key={post.id} data-calendar-post aria-pressed={post.id === selectedPostId} aria-label={post.title || 'Без названия'} onClick={() => onSelectPost(post.id)} style={{ all: 'unset', width: 5, height: 5, borderRadius: '50%', cursor: 'pointer', background: STATUS_COLOR[post.status] ?? STATUS_COLOR.DRAFT, boxShadow: post.id === selectedPostId ? '0 0 0 2px rgba(255,59,48,0.55)' : 'none' }} />
+                    <button key={post.id} data-calendar-post aria-pressed={post.id === selectedPostId} aria-label={post.title || 'Без названия'} onClick={() => onSelectPost(post.id)} style={{ all: 'unset', width: 5, height: 5, borderRadius: '50%', cursor: 'pointer', background: STATUS_COLOR[post.status] ?? STATUS_COLOR.DRAFT, boxShadow: post.id === selectedPostId ? '0 0 0 2px color-mix(in srgb, var(--studio-action) 55%, transparent)' : 'none' }} />
                   ))}
                 </div>
               </div>

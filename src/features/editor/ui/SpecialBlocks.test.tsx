@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { renderStudioTest } from '@/shared/ui/renderStudioTest'
 import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { expect, it, vi } from 'vitest'
@@ -17,7 +18,7 @@ it('creates a bullet list through the toolbar and reopens it as a list', () => {
     content: '<p>Первый пункт</p>',
     editorProps: { handleScrollToSelection: () => true },
   })
-  const view = render(<EditorToolbar special editor={editor} onInsertImage={vi.fn()} />)
+  const view = renderStudioTest(<EditorToolbar special editor={editor} onInsertImage={vi.fn()} />)
   try {
     fireEvent.click(screen.getByRole('button', { name: /^Список$/ }))
     const stored = tiptapToSpecialBlocks(editor.getJSON() as unknown as TiptapDoc)
@@ -51,20 +52,21 @@ it('edits the image ratio and creates and reuses local taglines inside a card', 
     const [card, setCard] = useState(newSpecialCard())
     return <SpecialCardEditor compact item={card} onChooseImage={vi.fn()} onChange={next => { setCard(next); save(next) }} />
   }
-  render(<Card />)
+  renderStudioTest(<Card />)
   fireEvent.change(screen.getByRole('combobox', { name: 'Пропорции изображения' }), { target: { value: '1:1' } })
   const field = screen.getByRole('textbox', { name: 'Тэглайн' })
   fireEvent.change(field, { target: { value: 'Indie' } })
   fireEvent.keyDown(field, { key: 'Enter' })
-  await screen.findByRole('button', { name: 'Убрать Indie' })
+  await waitFor(() => expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ taglines: ['Indie'] })))
   fireEvent.change(field, { target: { value: 'Jazz' } })
-  fireEvent.mouseDown(screen.getByText('+ Создать «Jazz»'))
+  fireEvent.keyDown(field, { key: 'Enter' })
   await waitFor(() => expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ imageRatio: '1:1', taglines: ['Indie', 'Jazz'] })))
   expect(localStorage.getItem('phl-special-card-taglines')).toBe('["Jazz","Indie"]')
-  fireEvent.click(screen.getByRole('button', { name: 'Убрать Indie' }))
+  fireEvent.click(screen.getByText('Indie').closest('.mantine-Pill-root')!.querySelector('button')!)
   expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ taglines: ['Jazz'] }))
+  fireEvent.focus(field)
   fireEvent.change(field, { target: { value: 'indi' } })
-  fireEvent.mouseDown(screen.getByText('Indie'))
+  fireEvent.click(await screen.findByRole('option', { name: 'Indie' }))
   expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ taglines: ['Jazz', 'Indie'] }))
 })
 

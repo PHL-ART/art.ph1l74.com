@@ -51,7 +51,7 @@ export function PublicationScheduleControls({
             {url && <a className="underline" href={url} target="_blank" rel="noopener noreferrer">Открыть публикацию</a>}
             {(state === 'SENT' || state === 'SKIPPED') && !url && <p>Ссылку можно привязать вручную.</p>}
             {state === 'UNCERTAIN' && <p>Проверьте площадку и привяжите ссылку, если запись вышла.</p>}
-            {error && <p className="text-red-400">{error}</p>}
+            {error && <p className="text-[var(--studio-action-text)]">{error}</p>}
             {state === 'FAILED' && (
               <button type="button" onClick={() => onRetry(slug)} disabled={busy}
                 aria-label={`Повторить отправку в ${name}`} className="mt-2 min-h-10 rounded border border-white/20 px-3">

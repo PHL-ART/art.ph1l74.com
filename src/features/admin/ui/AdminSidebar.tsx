@@ -1,5 +1,7 @@
 'use client'
 
+import { ScrollArea } from '@mantine/core'
+
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -54,18 +56,19 @@ export function AdminSidebar() {
   const pathname = usePathname()
 
   return (
-    <div
-      className="hidden lg:flex flex-col items-center flex-shrink-0 py-6 gap-1.5"
+    <ScrollArea
+      type="auto" scrollbars="y"
+      className="hidden flex-shrink-0 lg:block"
       style={{
         width: 72,
         background: '#0a0708',
         borderRight: '1px solid rgba(255,255,255,0.08)',
         position: 'sticky',
         top: 0,
-        height: '100vh',
-        overflowY: 'auto',
+        height: '100dvh',
       }}
     >
+      <nav aria-label="Студия" className="flex flex-col items-center gap-1.5 py-6">
       <Image src="/logo-white.svg" alt="PHL·ART" width={34} height={34} style={{ marginBottom: 18 }} />
       {NAV.map(({ href, label, icon }) => {
         const isActive = href === '/admin/post/new'
@@ -91,6 +94,7 @@ export function AdminSidebar() {
           </Link>
         )
       })}
-    </div>
+      </nav>
+    </ScrollArea>
   )
 }

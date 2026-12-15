@@ -1,5 +1,5 @@
 import { prisma } from '@/shared/lib/prisma'
-import { ARCHIVE_POST_LIMIT, type AdminPost, type ArchiveSort, type EditTaxonomy } from './types'
+import { ARCHIVE_PAGE_SIZE, ARCHIVE_POST_LIMIT, type AdminPost, type ArchiveSort, type EditTaxonomy } from './types'
 import type { Prisma } from '@/generated/prisma'
 
 export interface ArchiveFilters {
@@ -16,11 +16,12 @@ const adminPostSelect = {
   scheduledAt: true, publishedAt: true, coverImageKey: true,
   viewCount: true, updatedAt: true,
   categories: { select: { name: true, slug: true } },
+  tags: { select: { id: true, name: true }, orderBy: { name: 'asc' } },
   socialLinks: {
-    select: { id: true, url: true, social: { select: { name: true } } },
+    select: { id: true, socialId: true, url: true, social: { select: { name: true } } },
     orderBy: { social: { name: 'asc' } },
   },
-} as const
+} satisfies Prisma.PostSelect
 
 export async function getCalendarPosts(year: number, month: number): Promise<AdminPost[]> {
   const start = new Date(year, month - 1, 1)
@@ -61,14 +62,14 @@ export async function getArchivePosts(): Promise<AdminPost[]> {
   }))
 }
 
-export async function getAllPostsForArchive(filters: ArchiveFilters = {}): Promise<AdminPost[]> {
-  const where: Record<string, unknown> = {}
+function archiveWhere(filters: ArchiveFilters): Prisma.PostWhereInput {
+  const where: Prisma.PostWhereInput = {}
 
   if (filters.search) {
     where.title = { contains: filters.search, mode: 'insensitive' }
   }
   if (filters.status && ['DRAFT', 'SCHEDULED', 'PUBLISHED'].includes(filters.status)) {
-    where.status = filters.status
+    where.status = filters.status as AdminPost['status']
   }
   if (filters.categorySlug) {
     where.categories = { some: { slug: filters.categorySlug } }
@@ -77,17 +78,20 @@ export async function getAllPostsForArchive(filters: ArchiveFilters = {}): Promi
     where.tags = { some: { slug: filters.tagSlug } }
   }
 
-  const posts = await prisma.post.findMany({
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    where: where as any,
-    select: {
-      ...adminPostSelect,
-      tags: { select: { name: true }, orderBy: { name: 'asc' } },
-    },
-    orderBy: archiveOrder(filters),
-    take: ARCHIVE_POST_LIMIT,
-  })
+  return where
+}
 
+function findArchivePosts(filters: ArchiveFilters, take: number, skip?: number) {
+  return prisma.post.findMany({
+    where: archiveWhere(filters),
+    select: adminPostSelect,
+    orderBy: archiveOrder(filters),
+    take,
+    skip,
+  })
+}
+
+function serializeArchivePosts(posts: Awaited<ReturnType<typeof findArchivePosts>>): AdminPost[] {
   return posts.map(p => ({
     ...p,
     status: p.status as AdminPost['status'],
@@ -97,10 +101,21 @@ export async function getAllPostsForArchive(filters: ArchiveFilters = {}): Promi
   }))
 }
 
+export async function getAllPostsForArchive(filters: ArchiveFilters = {}): Promise<AdminPost[]> {
+  return serializeArchivePosts(await findArchivePosts(filters, ARCHIVE_POST_LIMIT))
+}
+
+export async function getArchivePage(filters: ArchiveFilters, requestedPage: number) {
+  const total = await prisma.post.count({ where: archiveWhere(filters) })
+  const page = Math.min(requestedPage, Math.max(1, Math.ceil(total / ARCHIVE_PAGE_SIZE)))
+  const posts = await findArchivePosts(filters, ARCHIVE_PAGE_SIZE, (page - 1) * ARCHIVE_PAGE_SIZE)
+  return { posts: serializeArchivePosts(posts), total, page }
+}
+
 export async function getEditTaxonomy(): Promise<EditTaxonomy> {
   const [categories, tags] = await Promise.all([
-    prisma.category.findMany({ select: { id: true, name: true }, orderBy: { order: 'asc' } }),
-    prisma.tag.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+    prisma.category.findMany({ select: { id: true, name: true, slug: true }, orderBy: { order: 'asc' } }),
+    prisma.tag.findMany({ select: { id: true, name: true, slug: true }, orderBy: { name: 'asc' } }),
   ])
   return { categories, tags }
 }

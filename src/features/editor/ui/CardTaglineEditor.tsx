@@ -37,6 +37,6 @@ export function CardTaglineEditor({ items, onChange }: { items: string[]; onChan
 
   return <div onFocus={() => setSuggestions(current => Array.from(new Set([...readSuggestions(), ...current])))}>
     <ComboboxSelect label="Тэглайн" placeholder="Поиск или создать тэглайн…" value={items} onChange={onChange}
-      options={options} onCreateNew={createTagline} maxLength={50} inlineDropdown />
+      options={options} onCreateNew={createTagline} maxLength={50} />
   </div>
 }

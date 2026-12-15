@@ -4,10 +4,15 @@
 
 :root {
   --studio-action: oklch(51% 0.2 27);
+  --studio-action-hover: #a02622;
+  --studio-action-text: color-mix(in srgb, var(--studio-action) 57%, white);
+  --studio-action-muted: color-mix(in srgb, var(--studio-action) 15%, transparent);
   --studio-panel: #181415;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+.studio,
+.studio-dialog {
   /* From tokens/colors.css — dark world */
   --color-bg:        #0e0a0b;
   --color-bg-footer: #0a0708;
@@ -44,10 +49,20 @@
   --color-dot:       #797575;
 }
 
-body {
+html body {
   background-color: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-nav, sans-serif);
+}
+
+.studio .font-display {
+  font-family: var(--font-nav, sans-serif);
+}
+
+.studio .ProseMirror h2,
+.studio .ProseMirror h3,
+.studio .ProseMirror p[data-is-lead="true"] {
+  font-family: var(--font-article, Georgia, serif);
 }
 
 /* Theme-aware logo swap */

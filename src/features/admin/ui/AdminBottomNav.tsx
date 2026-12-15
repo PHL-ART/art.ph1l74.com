@@ -1,7 +1,7 @@
 export function AdminBottomNav() {
   return (
     <div className="flex lg:hidden fixed bottom-0 left-0 right-0 items-center justify-around py-3 px-6" style={{ background: '#0a0708', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-      <span style={{ color: '#ff3b30', display: 'flex' }}>
+      <span style={{ color: 'var(--studio-action)', display: 'flex' }}>
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
           <rect x="3" y="4" width="18" height="17" rx="2" />
           <line x1="3" y1="9" x2="21" y2="9" />
@@ -29,7 +29,7 @@ export function AdminBottomNav() {
           <path d="M21 15l-5-5L5 21" />
         </svg>
       </span>
-      <span style={{ width: 30, height: 30, borderRadius: '50%', background: 'linear-gradient(135deg,#ff3b30,#7a1d18)', display: 'inline-block' }} />
+      <span style={{ width: 30, height: 30, borderRadius: '50%', background: 'linear-gradient(135deg,var(--studio-action),#7a1d18)', display: 'inline-block' }} />
     </div>
   )
 }

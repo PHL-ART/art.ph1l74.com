@@ -1,5 +1,8 @@
 'use client'
 
+import { ScrollArea } from '@mantine/core'
+import { StudioDialog } from '@/shared/ui/StudioDialog'
+
 import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -279,7 +282,6 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
   const [removedChapter, setRemovedChapter] = useState<{ chapter: SpecialChapter; index: number } | null>(null)
   const [coverImageKey, setCoverImageKey] = useState(post.coverImageKey)
   const [previewProject, setPreviewProject] = useState<SpecialProject | null>(null)
-  const previewDialog = useRef<HTMLDialogElement>(null)
   const chapter = project?.chapters.find(item => item.id === chapterId)
   const [channelOverrides, setChannelOverrides] = useState<Record<string, boolean>>({})
   const [providers, setProviders] = useState<{ id: string; name: string; slug: string }[]>([])
@@ -604,17 +606,17 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
           onRemoveCover={() => { setCoverImageKey(null); markUnsaved() }}
           onSelect={id => { captureProject(editor); setChapterId(id) }} onAdd={addChapter} onMove={moveChapter} onDelete={deleteChapter}
           onUndo={removedChapter ? undoChapterDeletion : null}
-          onPreview={() => { setPreviewProject(captureProject(editor)); previewDialog.current?.showModal() }}
+          onPreview={() => setPreviewProject(captureProject(editor))}
         />}
-        {/* Scrollable editor area */}
         <div
-          className="flex min-w-0 flex-1 flex-col lg:overflow-auto"
+          className="flex min-h-0 min-w-0 flex-1 flex-col"
           onDragOver={e => { if (e.dataTransfer.types.includes('application/x-media-key')) e.preventDefault() }}
           onDrop={!project || chapter ? handleEditorDrop : undefined}
         >
           {(!project || chapter) && <EditorToolbar key={chapterId ?? 'article'} editor={editor} onInsertImage={openEditorPicker} special={Boolean(project)} />}
 
-          <div className="mx-auto w-full max-w-[800px] px-5 py-8 lg:px-12">
+          <ScrollArea className="min-h-0 min-w-0 lg:flex-1" type="auto" offsetScrollbars="present" scrollbars="y">
+            <div className="mx-auto w-full max-w-[800px] px-5 py-8 lg:px-12">
             {chapter && <input aria-label="Название главы" value={chapter.title}
               onChange={event => {
                 const title = event.target.value
@@ -624,7 +626,8 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
             {project && !chapter ? <button type="button" onClick={addChapter} className="min-h-11 border border-white/15 px-4 text-sm">
               Добавить первую главу
             </button> : <EditorContent editor={editor} />}
-          </div>
+            </div>
+          </ScrollArea>
         </div>
 
         {/* Right sidebar */}
@@ -677,16 +680,13 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
         allowExternal={!project}
         libraryOnly={photoInsert !== 'image'}
       />
-      {project && <dialog ref={previewDialog} onClose={() => setPreviewProject(null)} aria-label="Предпросмотр спецпроекта"
-        className="m-auto max-h-[92dvh] w-[calc(100%-24px)] max-w-[1280px] overflow-hidden border border-white/15 bg-header p-0 text-[var(--color-text)] backdrop:bg-black/70 open:flex open:flex-col">
-        <div className="flex shrink-0 justify-end border-b border-white/15 px-4 py-2">
-          <button type="button" className="min-h-9 px-3 text-sm" onClick={() => previewDialog.current?.close()}>Закрыть предпросмотр</button>
-        </div>
-        <div data-special-scroll className="scrollbar-without-buttons min-h-0 overflow-auto bg-[var(--color-bg)]">
-          {previewProject && <SpecialProjectView title={title} project={previewProject}
-            coverImageKey={coverImageKey} mediaBase={mediaBase} preview />}
-        </div>
-      </dialog>}
+      {previewProject && <StudioDialog title="Предпросмотр спецпроекта" size={1280} onClose={() => setPreviewProject(null)}>
+        <ScrollArea.Autosize mah="75dvh" type="auto" scrollbars="y" offsetScrollbars="present"
+          viewportRef={node => { if (node) node.dataset.specialScroll = '' }}
+          className={`${articleFont.variable} bg-[var(--color-bg)]`}>
+          <SpecialProjectView title={title} project={previewProject} coverImageKey={coverImageKey} mediaBase={mediaBase} preview />
+        </ScrollArea.Autosize>
+      </StudioDialog>}
     </div>
   )
 }

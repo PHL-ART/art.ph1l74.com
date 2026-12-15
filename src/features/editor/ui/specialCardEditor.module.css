@@ -7,7 +7,7 @@
 .mediaControls :is(select, button) { min-height: 28px; padding-inline: 5px; border: 1px solid #ffffff30; background: transparent; font-size: 11px; color: #fff; }
 .editable { display: block; min-width: 0; width: 100%; padding: 2px 3px; background: transparent; color: inherit; font: inherit; border: 1px solid transparent; }
 .editable:hover { border-color: #ffffff30; }
-.editable:focus-visible { outline: 1px solid var(--color-accent); outline-offset: -1px; }
+.editable:focus-visible { outline: 1px solid var(--studio-action); outline-offset: -1px; }
 .editable::placeholder { color: #ffffff91; }
 textarea.editable { resize: vertical; field-sizing: content; min-height: 2.5rem; }
 .rating { width: 4ch; text-align: end; }
@@ -15,12 +15,12 @@ textarea.editable { resize: vertical; field-sizing: content; min-height: 2.5rem;
 .link { display: grid; grid-template-columns: minmax(0, 1fr) 24px; gap: 2px 4px; }
 .link input[inputmode="url"] { grid-column: 1 / -1; }
 .textButton { justify-self: start; font-size: 12px; color: inherit; text-decoration: underline; text-underline-offset: 3px; min-height: 28px; }
+.cardViewport > div { display: block !important; }
 .cardRow {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(min(185px, 80%), calc((100% - 24px) / 3));
   gap: 12px;
   min-width: 0;
-  overflow-x: auto;
   padding-bottom: 8px;
 }

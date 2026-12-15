@@ -3,6 +3,7 @@ import { normalizePublicLink } from '@/shared/lib/publicLink'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { normalizeSpecialCardLink, type SpecialBlock, type SpecialCard } from '@/entities/post/specialProject'
 import { CardTaglines, SpecialCardFrame } from './SpecialCardFrame'
+import { Tilt } from '@/shared/ui/Tilt'
 import styles from './specialProject.module.css'
 
 function Card({ card, mediaBase, compact }: { card: SpecialCard; mediaBase: string; compact?: boolean }) {
@@ -12,13 +13,13 @@ function Card({ card, mediaBase, compact }: { card: SpecialCard; mediaBase: stri
     return href ? [<a key={index} href={href}>{link.label || new URL(href).hostname}</a>] : []
   })
   return (
-    <SpecialCardFrame compact={compact} imageRatio={card.imageRatio}
+    <Tilt><SpecialCardFrame compact={compact} imageRatio={card.imageRatio}
       media={image && <Image src={image} alt="" fill sizes="(max-width: 640px) 42vw, 176px" unoptimized className="object-cover" />}
       title={card.title} description={card.description}
       taglines={card.taglines?.length ? <CardTaglines items={card.taglines} /> : undefined}
       links={links.length ? links : undefined}
       ratingWatermark={!compact ? card.rating : undefined}
-      rating={compact && card.rating ? <strong aria-label={`Рейтинг ${card.rating}`}>{card.rating}</strong> : undefined} />
+      rating={compact && card.rating ? <strong aria-label={`Рейтинг ${card.rating}`}>{card.rating}</strong> : undefined} /></Tilt>
   )
 }
 

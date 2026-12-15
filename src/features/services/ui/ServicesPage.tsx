@@ -55,7 +55,7 @@ export function ServicesPage() {
           </div>
         </header>
         <section className="mx-5 my-6 max-w-4xl sm:mx-8">
-          {loadError && <p role="alert" className="text-sm text-red-400">{loadError}</p>}
+          {loadError && <p role="alert" className="text-sm text-[var(--studio-action-text)]">{loadError}</p>}
           {!services && !loadError && <p role="status" className="text-sm text-white/65">Загрузка…</p>}
           {services?.length === 0 && <p className="text-sm text-white/65">Сервисов пока нет.</p>}
           {Boolean(services?.length) && (
@@ -72,7 +72,7 @@ export function ServicesPage() {
                   <span className="text-xs text-white/65">{service.configured ? 'Кросс-постинг включён' : service.crossPostingEnabled ? 'Нужна настройка API' : 'Ручная привязка'}</span>
                   <div className="flex gap-3 text-xs">
                     <button type="button" className="min-h-10 underline" onClick={() => setEditing({ service })}>Редактировать</button>
-                    <button type="button" className="min-h-10 text-red-400" onClick={() => { setDeleteError(''); setDeleting(service) }}>Удалить</button>
+                    <button type="button" className="min-h-10 text-[var(--studio-action-text)]" onClick={() => { setDeleteError(''); setDeleting(service) }}>Удалить</button>
                   </div>
                 </li>
               ))}

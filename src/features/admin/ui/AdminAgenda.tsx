@@ -42,12 +42,12 @@ export function AdminAgenda({ posts, selectedPostId, onSelectPost }: Props) {
             : '—'
           return (
             <div key={post.id} className="flex items-center gap-3">
-              <button className="min-w-0 flex-1 text-left" data-calendar-post aria-pressed={post.id === selectedPostId} aria-label={post.title || 'Без названия'} onClick={() => onSelectPost(post.id)} style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', padding: '11px 13px', boxShadow: post.id === selectedPostId ? 'inset 0 0 0 1px #ff3b30' : 'none' }}>
-                <div style={{ width: 46, height: 46, flexShrink: 0, backgroundSize: 'cover', backgroundPosition: 'center', backgroundImage: coverSrc ? `url(${coverSrc})` : undefined, background: coverSrc ? undefined : 'linear-gradient(135deg,#ff3b30,#7a1d18)', border: '1px solid rgba(255,255,255,0.14)' }} />
+              <button className="min-w-0 flex-1 text-left" data-calendar-post aria-pressed={post.id === selectedPostId} aria-label={post.title || 'Без названия'} onClick={() => onSelectPost(post.id)} style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', padding: '11px 13px', boxShadow: post.id === selectedPostId ? 'inset 0 0 0 1px var(--studio-action)' : 'none' }}>
+                <div style={{ width: 46, height: 46, flexShrink: 0, backgroundSize: 'cover', backgroundPosition: 'center', backgroundImage: coverSrc ? `url(${coverSrc})` : undefined, background: coverSrc ? undefined : 'linear-gradient(135deg,var(--studio-action),#7a1d18)', border: '1px solid rgba(255,255,255,0.14)' }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 3 }}>
                     <span style={{ width: 6, height: 6, borderRadius: '50%', flexShrink: 0, background: STATUS_COLOR[post.status] }} />
-                    <span className="font-nav font-bold text-[9px] tracking-[0.06em] uppercase" style={{ color: '#ff5a4a' }}>{post.categories[0]?.name ?? '—'}</span>
+                    <span className="font-nav font-bold text-[9px] tracking-[0.06em] uppercase" style={{ color: 'var(--studio-action-text)' }}>{post.categories[0]?.name ?? '—'}</span>
                     <span className="font-body font-light text-[11px]" style={{ color: 'rgba(255,255,255,0.5)' }}>{whenLabel}</span>
                   </div>
                   <div className="font-display font-bold text-[14px]" style={{ lineHeight: 1.15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{post.title}</div>

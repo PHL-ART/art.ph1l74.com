@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { ScrollArea } from '@mantine/core'
 import { Node } from '@tiptap/core'
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
 import { isPhotoCollection, photoCollectionLabels, type PhotoCollection } from '@/entities/post/photoCollection'
@@ -52,12 +53,13 @@ function CollectionEditor({ block, onChange, onDelete }: {
           </label>}
           <button type="button" className={`${specialAction} min-h-11 w-full border border-white/15`}
             onClick={() => setPickedKeys(block.photos.map(photo => photo.key))}>Выбрать в медиатеке</button>
+          <ScrollArea.Autosize mah={340} type="auto" scrollbars="y" offsetScrollbars="present">
           <ol ref={list} className={styles.rows} aria-label="Порядок фотографий">
             {block.photos.map((photo, index) => {
               const src = normalizePublicLink(getMediaUrl(photo.key, mediaBase))
               return (
                 <li key={`${photo.key}-${block.photos.slice(0, index).filter(item => item.key === photo.key).length}`}
-                  className={`flex min-h-11 items-center gap-1 border-t border-white/10 transition-colors ${dropIndex === index ? 'bg-[#ff3b30]/20' : ''}`}>
+                  className={`flex min-h-11 items-center gap-1 border-t border-white/10 transition-colors ${dropIndex === index ? 'bg-[var(--studio-action-muted)]' : ''}`}>
                   <SortableGrip label={`Переместить фотографию ${index + 1}`} events={grip(index)} />
                   {src && (
                     // eslint-disable-next-line @next/next/no-img-element -- A fixed studio thumbnail.
@@ -71,6 +73,7 @@ function CollectionEditor({ block, onChange, onDelete }: {
               )
             })}
           </ol>
+          </ScrollArea.Autosize>
         </div>
       </div>
       {pickedKeys && <ImagePickerModal open libraryOnly initialKeys={pickedKeys} onClose={() => setPickedKeys(null)}

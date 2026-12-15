@@ -1,5 +1,7 @@
 'use client'
 
+import { Switch } from '@mantine/core'
+
 import { useState } from 'react'
 import { StudioDialog, studioField, studioPrimary, studioSecondary } from '@/shared/ui/StudioDialog'
 import { platformFields } from '../platformFields'
@@ -70,7 +72,7 @@ export function ServiceForm({ service, onClose, onSaved }: {
           <section className="grid gap-3 border border-white/10 p-3">
             <label className="flex items-center justify-between gap-3 text-sm font-bold">
               Кросс-постинг
-              <input type="checkbox" role="switch" checked={enabled} onChange={event => setEnabled(event.target.checked)} className="size-5 accent-[#ff3b30]" />
+              <Switch aria-label="Кросс-постинг" checked={enabled} onChange={event => setEnabled(event.currentTarget.checked)} />
             </label>
             {enabled && (fields ? (
               <>
@@ -88,7 +90,7 @@ export function ServiceForm({ service, onClose, onSaved }: {
             ) : <p className="text-xs text-white/65">Доступные slug для API: telegram, vk, instagram, threads.</p>)}
           </section>
         </fieldset>
-        {error && <p role="alert" className="mt-3 text-sm text-red-400">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-sm text-[var(--studio-action-text)]">{error}</p>}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button type="button" disabled={busy} onClick={onClose} className={studioSecondary}>Отменить</button>
           <button type="submit" disabled={busy || (enabled && !fields)} className={studioPrimary}>Сохранить</button>

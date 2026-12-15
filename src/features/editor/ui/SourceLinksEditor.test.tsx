@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { renderStudioTest } from '@/shared/ui/renderStudioTest'
 import { expect, it, vi } from 'vitest'
 import { savePostSocialLinks } from '@/features/admin/actions/savePostSocialLink'
 import { SourceLinksEditor } from './SourceLinksEditor'
@@ -10,9 +11,9 @@ it('saves all changed platforms in one request and retains existing links on can
   const links = [{ socialId: 'telegram', url: 'https://t.me/phlart/42' }]
   const changes = [{ socialId: 'telegram', url: null }, { socialId: 'vk', url: 'https://vk.com/wall-1_42' }]
   vi.mocked(savePostSocialLinks).mockResolvedValue({ success: true, links: changes })
-  render(<SourceLinksEditor postId="article" platforms={platforms} links={links} />)
+  renderStudioTest(<SourceLinksEditor postId="article" platforms={platforms} links={links} />)
 
-  const button = screen.getByRole('button', { name: 'Афтер-постинг' })
+  const button = screen.getByRole('button', { name: 'Афтерпостинг' })
   fireEvent.click(button)
   const dialog = within(screen.getByRole('dialog'))
   fireEvent.change(dialog.getByLabelText('Ссылка на публикацию в Telegram'), { target: { value: '' } })

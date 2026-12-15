@@ -2,7 +2,7 @@ import { getServerSession } from 'next-auth'
 import { NextRequest } from 'next/server'
 import { Prisma } from '@/generated/prisma'
 import { authOptions } from '@/lib/auth'
-import { getCalendarPosts, getArchivePosts, getAllPostsForArchive, getEditTaxonomy, type ArchiveFilters } from '@/features/admin/queries'
+import { getCalendarPosts, getArchivePosts, getAllPostsForArchive, getArchivePage, getEditTaxonomy, type ArchiveFilters } from '@/features/admin/queries'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,6 +37,11 @@ async function loadPosts(searchParams: URLSearchParams) {
       tagSlug: searchParams.get('tag') ?? undefined,
       sort: sort === 'title' || sort === 'publishedAt' || sort === 'viewCount' ? sort : undefined,
       direction: searchParams.get('direction') === 'asc' ? 'asc' : 'desc',
+    }
+    if (searchParams.has('page')) {
+      const page = Number(searchParams.get('page'))
+      if (!Number.isSafeInteger(page) || page < 1) return Response.json({ error: 'Некорректный номер страницы.' }, { status: 400 })
+      return Response.json(await getArchivePage(filters, page))
     }
     const posts = await getAllPostsForArchive(filters)
     return Response.json({ posts })

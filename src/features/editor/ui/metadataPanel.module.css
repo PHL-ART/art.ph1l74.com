@@ -1,0 +1,35 @@
+.field.field {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 41px;
+  padding: 9px 12px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 0;
+  background: rgb(255 255 255 / 4%);
+  color: #fff;
+  font: 700 14px / 21px var(--font-nav, sans-serif);
+}
+
+.field:focus-within {
+  outline: 1px solid var(--studio-action);
+  outline-offset: -1px;
+}
+
+.field::placeholder,
+.field .tagInput::placeholder {
+  color: #9ca3af;
+  opacity: 1;
+}
+
+.field.slug {
+  min-height: 38px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.field .tagInput {
+  min-height: 21px;
+  height: 21px;
+  font: inherit;
+}

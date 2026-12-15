@@ -1,5 +1,7 @@
 'use client'
 
+import { ScrollArea } from '@mantine/core'
+
 import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { ConfirmDeleteDialog } from '@/shared/ui/ConfirmDeleteDialog'
@@ -65,19 +67,9 @@ export function MediaSidebar({ file, onClose, onDeleted, onReplaced }: Props) {
   const sizeKb = Math.round(file.size / 1024)
 
   return (
-    <div
-      style={{
-        width: 280,
-        flexShrink: 0,
-        borderLeft: '1px solid rgba(255,255,255,0.08)',
-        background: '#0a0708',
-        padding: 20,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 16,
-        overflowY: 'auto',
-      }}
-    >
+    <ScrollArea scrollbars="y" type="auto" offsetScrollbars="present"
+      className="shrink-0 border-white/10 bg-[#0a0708] sm:w-[280px] sm:border-l">
+      <div className="flex flex-col gap-4 p-5">
       {/* Header */}
       <div className="flex justify-between items-start">
         <span
@@ -224,9 +216,9 @@ export function MediaSidebar({ file, onClose, onDeleted, onReplaced }: Props) {
           className="font-nav font-bold text-[11px] tracking-[0.05em] uppercase"
           style={{
             padding: '9px 0',
-            background: 'rgba(255,59,48,0.12)',
-            border: '1px solid rgba(255,59,48,0.3)',
-            color: '#ff5a4a',
+            background: 'color-mix(in srgb, var(--studio-action) 12%, transparent)',
+            border: '1px solid color-mix(in srgb, var(--studio-action) 30%, transparent)',
+            color: 'var(--studio-action-text)',
             cursor: deleting ? 'default' : 'pointer',
             width: '100%',
             opacity: deleting ? 0.6 : 1,
@@ -239,6 +231,7 @@ export function MediaSidebar({ file, onClose, onDeleted, onReplaced }: Props) {
             pending={deleting} error={deleteError ?? undefined} onCancel={() => setConfirmId(null)} onConfirm={handleDelete} />
         )}
       </div>
-    </div>
+      </div>
+    </ScrollArea>
   )
 }
