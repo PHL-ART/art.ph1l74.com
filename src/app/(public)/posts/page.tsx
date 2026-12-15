@@ -1,16 +1,17 @@
 export const dynamic = 'force-dynamic'
 
-import type { Metadata } from 'next'
 import { getAllPosts } from '@/entities/post/queries'
 import { PostsInfiniteGrid } from '@/features/posts/ui/PostsInfiniteGrid'
 import { getMediaBaseUrl } from '@/shared/lib/getPostUrl'
+import { getWebsiteMetadata } from '@/shared/lib/publicMetadata'
 
 export const revalidate = 60
 
-export const metadata: Metadata = {
-  title: 'Все материалы — PHL·ART',
-  description: 'Полный архив материалов: фото, кино, подкасты, тексты.',
-}
+export const metadata = getWebsiteMetadata(
+  '/posts',
+  'Все материалы',
+  'Полный архив материалов: фото, кино, подкасты, тексты.',
+)
 
 const LIMIT = 12
 

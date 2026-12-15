@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Manrope, Montserrat, Lora } from 'next/font/google'
 import '@/styles/globals.css'
 import { Analytics } from '@/shared/ui/Analytics'
+import { getPublicUrl, SITE_DESCRIPTION, SITE_NAME } from '@/shared/lib/publicMetadata'
 
 const manrope = Manrope({
   subsets: ['latin', 'cyrillic'],
@@ -21,12 +22,12 @@ const lora = Lora({
 })
 
 export const metadata: Metadata = {
-  title: 'PHL·ART',
-  description: 'Кураторская медиа-платформа',
+  metadataBase: getPublicUrl('/'),
+  title: SITE_NAME,
+  description: SITE_DESCRIPTION,
   icons: {
-    icon: '/logo-white.svg',
-    shortcut: '/logo-white.svg',
-    apple: '/logo-white.svg',
+    icon: { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+    apple: { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
   },
 }
 
