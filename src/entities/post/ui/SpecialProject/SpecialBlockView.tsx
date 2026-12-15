@@ -25,7 +25,7 @@ function Card({ card, mediaBase, compact }: { card: SpecialCard; mediaBase: stri
 export function SpecialBlockView({ block, mediaBase }: { block: SpecialBlock; mediaBase: string }) {
   if (block.type === 'ranking') {
     const items = block.items.filter(item => item.title.trim())
-    return <ol className={styles.ranking} role="list">
+    return <ol className={`${styles.ranking} article-copy`} role="list">
       {items.map((item, index) => <li key={index}>
         <span className={styles.place}>{index + 1}</span><span>{item.title}</span>
       </li>)}

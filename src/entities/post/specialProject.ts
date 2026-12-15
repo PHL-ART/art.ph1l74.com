@@ -1,4 +1,5 @@
 import { normalizePublicLink } from '@/shared/lib/publicLink'
+import { isPhotoCollection, type PhotoCollection } from './photoCollection'
 
 export function normalizeSpecialCardLink(value: string) {
   const url = value.trim()
@@ -28,6 +29,7 @@ export type SpecialContent =
   | { type: 'text'; html: string; isLead?: boolean }
   | { type: 'heading'; level: 2 | 3; text: string }
   | { type: 'image'; key: string; alt?: string; caption?: string }
+  | PhotoCollection
   | SpecialBlock
 
 export type SpecialChapter = { id: string; title: string; blocks: SpecialContent[] }
@@ -72,7 +74,7 @@ function isSpecialContent(value: unknown): value is SpecialContent {
   if (value.type === 'image') return typeof value.key === 'string' &&
     (value.alt === undefined || typeof value.alt === 'string') &&
     (value.caption === undefined || typeof value.caption === 'string')
-  return isSpecialBlock(value)
+  return isPhotoCollection(value) || isSpecialBlock(value)
 }
 
 export function readSpecialProject(value: unknown): SpecialProject | null {
@@ -93,6 +95,7 @@ function blockHasContent(block: SpecialContent): boolean {
     case 'text': return Boolean(block.html.replace(/<[^>]*>|&nbsp;|&#160;/g, '').trim())
     case 'heading': return Boolean(block.text.trim())
     case 'image': return Boolean(block.key.trim())
+    case 'photoCollection': return block.photos.length > 0
     case 'ranking': return block.items.some(item => item.title.trim())
     default: return block.items.some(item => item.title.trim() || item.imageKey.trim() || item.description.trim())
   }

@@ -1,5 +1,7 @@
 import { prisma } from '@/shared/lib/prisma'
 import type { Category, CategoryHeroBg } from './types'
+import { isPhotoCollection } from '@/entities/post/photoCollection'
+import { readPostBlocks } from '@/entities/post/specialProject'
 
 export async function getPublicCategories(): Promise<Category[]> {
   return prisma.category.findMany({ orderBy: { order: 'asc' } })
@@ -28,6 +30,8 @@ export async function getCategoryHeroBg(category: Category): Promise<CategoryHer
 
     if (photoBlock?.s3Key) return { type: 'image', s3Key: photoBlock.s3Key }
     if (gridBlock?.photos?.[0]?.s3Key) return { type: 'image', s3Key: gridBlock.photos[0].s3Key }
+    const collection = readPostBlocks(post.body).find(isPhotoCollection)
+    if (collection) return { type: 'image', s3Key: collection.photos[0].key }
   }
 
   if (category.gradientCss) return { type: 'gradient', css: category.gradientCss }

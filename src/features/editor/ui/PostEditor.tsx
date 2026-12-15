@@ -29,7 +29,11 @@ import { createTag } from '@/features/admin/actions/createTag'
 import type { ComboboxOption } from './ComboboxSelect'
 import { AdminSidebar } from '@/features/admin/ui/AdminSidebar'
 import { EditorToolbar } from './EditorToolbar'
+import type { PhotoInsert } from './InsertPhotoMenu'
+import { PhotoCollectionNode } from './PhotoCollectionNode'
+import { LegacyPostBlockNode } from './LegacyPostBlockNode'
 import { slugify } from '../lib/slugify'
+import { insertMediaBlocks } from '../lib/insertMediaBlocks'
 import { MetadataPanel } from './MetadataPanel'
 import { ImagePickerModal } from './ImagePickerModal'
 import type { PostSourceLink, SourcePlatform } from './SourceLinksEditor'
@@ -266,6 +270,7 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
   const [publishError, setPublishError] = useState<string | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [pickerSingle, setPickerSingle] = useState(false)
+  const [photoInsert, setPhotoInsert] = useState<PhotoInsert>('image')
   const imageReceiver = useRef<((key: string) => void) | null>(null)
   const [project, setProject] = useState(post.specialProject ?? null)
   const projectRef = useRef(project)
@@ -321,6 +326,7 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
 
   function chooseSpecialImage(receive: (key: string) => void) {
     imageReceiver.current = receive
+    setPhotoInsert('image')
     setPickerSingle(true)
     setPickerOpen(true)
   }
@@ -357,17 +363,25 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
       StarterKit.configure({ paragraph: false }),
       CustomParagraph,
       ImageWithKey,
+      PhotoCollectionNode,
       Placeholder.configure({ placeholder: 'Начните писать...' }),
       ImageSelectionExtension,
-      ...(project ? [SpecialContentNode.configure({ chooseImage: chooseSpecialImage })] : [PasteImageUrlExtension]),
+      ...(project ? [SpecialContentNode.configure({ chooseImage: chooseSpecialImage })] : [PasteImageUrlExtension, LegacyPostBlockNode]),
     ],
     content: project
       ? specialBlocksToHtml(projectRef.current?.chapters.find(item => item.id === chapterId)?.blocks ?? [], mediaBase)
       : blocksToHtml(post.body as { blocks: Block[] }, mediaBase),
     editorProps: {
+      transformPastedHTML(html) {
+        if (!/data-legacy-post-block/i.test(html)) return html
+        // Legacy embeds can contain trusted CMS HTML. Never import them through the clipboard.
+        const doc = new DOMParser().parseFromString(html, 'text/html')
+        doc.querySelectorAll('[data-legacy-post-block]').forEach(node => node.remove())
+        return doc.body.innerHTML
+      },
       attributes: {
         style: 'outline: none; min-height: 400px;',
-        class: 'phl-editor',
+        class: project ? 'phl-editor special-copy' : 'phl-editor',
       },
     },
     onBeforeCreate: ({ editor: currentEditor }) => {
@@ -514,13 +528,15 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
       imageReceiver.current = null
       return
     }
-    if (!editor) return
-    editor.commands.focus()
-    for (const { src, key } of items) {
-      // Each image needs its own run() so the cursor advances after each insertion
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      editor.chain().setImage({ src, 'data-key': key } as any).run()
+    if (!editor || !items.length) return
+    if (photoInsert !== 'image') {
+      insertMediaBlocks(editor, [{
+        type: 'photoCollection',
+        attrs: { block: { type: 'photoCollection', layout: photoInsert, photos: items.map(({ key }) => ({ key })) } },
+      }])
+      return
     }
+    insertMediaBlocks(editor, items.map(({ src, key }) => ({ type: 'image', attrs: { src, 'data-key': key } })))
   }
 
 
@@ -532,8 +548,9 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
     editor.chain().focus().setImage({ src: getMediaUrl(key, mediaBase), 'data-key': key } as any).run()
   }
 
-  function openEditorPicker() {
+  function openEditorPicker(type: PhotoInsert) {
     imageReceiver.current = null
+    setPhotoInsert(type)
     setPickerSingle(false)
     setPickerOpen(true)
   }
@@ -577,7 +594,7 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
   }
 
   return (
-    <div className="flex min-h-screen lg:h-screen lg:overflow-hidden" style={{ background: '#0e0a0b', color: '#fff' }}>
+    <div className={`${articleFont.variable} flex min-h-screen lg:h-screen lg:overflow-hidden`} style={{ background: '#0e0a0b', color: '#fff' }}>
       <AdminSidebar />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
@@ -658,9 +675,10 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
         onInsert={handleInsertImages}
         single={pickerSingle}
         allowExternal={!project}
+        libraryOnly={photoInsert !== 'image'}
       />
       {project && <dialog ref={previewDialog} onClose={() => setPreviewProject(null)} aria-label="Предпросмотр спецпроекта"
-        className={`${articleFont.variable} m-auto max-h-[92dvh] w-[calc(100%-24px)] max-w-[1280px] overflow-hidden border border-white/15 bg-header p-0 text-[var(--color-text)] backdrop:bg-black/70 open:flex open:flex-col`}>
+        className="m-auto max-h-[92dvh] w-[calc(100%-24px)] max-w-[1280px] overflow-hidden border border-white/15 bg-header p-0 text-[var(--color-text)] backdrop:bg-black/70 open:flex open:flex-col">
         <div className="flex shrink-0 justify-end border-b border-white/15 px-4 py-2">
           <button type="button" className="min-h-9 px-3 text-sm" onClick={() => previewDialog.current?.close()}>Закрыть предпросмотр</button>
         </div>

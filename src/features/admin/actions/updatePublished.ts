@@ -6,7 +6,7 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/shared/lib/prisma'
 import type { EditablePostBody } from '@/entities/post/specialProject'
 import type { Prisma } from '@/generated/prisma'
-import { specialPostMedia } from './specialPostData'
+import { postMediaUpdate } from './postMedia'
 import { InvalidSpecialProject } from '@/features/admin/scheduling/specialPublication'
 
 interface PostData {
@@ -34,7 +34,7 @@ export async function updatePublished(
       })
       if (!editable.count) return null
       const stored = await tx.post.findUniqueOrThrow({ where: { id: postId } })
-      const mediaFiles = await specialPostMedia(tx, stored, data)
+      const mediaFiles = await postMediaUpdate(tx, stored, data)
 
       if (data.isFeatured === true) await tx.post.updateMany({
         where: { id: { not: postId }, isFeatured: true },

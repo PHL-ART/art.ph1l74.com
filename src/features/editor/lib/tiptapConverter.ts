@@ -1,10 +1,16 @@
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { normalizePublicLink } from '@/shared/lib/publicLink'
+import { isPhotoCollection, type PhotoCollection } from '@/entities/post/photoCollection'
+import type { Block as PublicBlock } from '@/entities/post/types'
+
+export type LegacyEditorBlock = Extract<PublicBlock, { type: 'photo' | 'photoGrid' | 'panorama' | 'quote' | 'embed' }>
 
 export type Block =
   | { type: 'text'; html: string; isLead: boolean }
   | { type: 'heading'; level: 2 | 3; text: string }
   | { type: 'image'; key: string; alt?: string; caption?: string }
+  | PhotoCollection
+  | LegacyEditorBlock
 
 export interface TiptapTextNode {
   type: 'text'
@@ -27,6 +33,33 @@ export interface TiptapDoc {
 
 function escapeHtml(str: string): string {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+export function serializePhotoCollection(block: PhotoCollection): string {
+  return encodeURIComponent(JSON.stringify(block))
+}
+
+export function parsePhotoCollection(element: Element): PhotoCollection | null {
+  try {
+    const block: unknown = JSON.parse(decodeURIComponent(element.getAttribute('data-photo-collection') ?? ''))
+    return isPhotoCollection(block) ? block : null
+  } catch {
+    return null
+  }
+}
+
+export function isLegacyEditorBlock(value: unknown): value is LegacyEditorBlock {
+  if (!value || typeof value !== 'object') return false
+  const block = value as Partial<LegacyEditorBlock>
+  switch (block.type) {
+    case 'photo':
+    case 'panorama': return typeof block.s3Key === 'string'
+    case 'photoGrid': return (block.columns === 2 || block.columns === 3) && Array.isArray(block.photos) &&
+      block.photos.every(photo => photo && typeof photo.s3Key === 'string')
+    case 'quote': return typeof block.text === 'string'
+    case 'embed': return typeof block.html === 'string'
+    default: return false
+  }
 }
 
 function inlineNodesToHtml(nodes: TiptapNode[]): string {
@@ -88,6 +121,8 @@ export function blocksToHtml(body: { blocks: Block[] }, mediaBase = ''): string 
         const caption = block.caption ? ` data-caption="${escapeHtml(block.caption)}"` : ''
         return `<img src="${escapeHtml(src)}" data-key="${escapeHtml(block.key)}"${alt}${caption} />`
       }
+      if (isPhotoCollection(block)) return `<div data-photo-collection="${serializePhotoCollection(block)}"></div>`
+      if (isLegacyEditorBlock(block)) return `<div data-legacy-post-block="${encodeURIComponent(JSON.stringify(block))}"></div>`
       return ''
     })
     .join('')
@@ -115,6 +150,8 @@ export function tiptapJsonToBlocks(doc: TiptapDoc): { blocks: Block[] } {
         ...(typeof caption === 'string' && caption ? { caption } : {}),
       }]
     }
+    if (node.type === 'photoCollection') return isPhotoCollection(node.attrs?.block) ? [node.attrs.block] : []
+    if (node.type === 'legacyPostBlock') return isLegacyEditorBlock(node.attrs?.block) ? [node.attrs.block] : []
     const html = structuredHtml(node)
     return html ? [{ type: 'text' as const, html, isLead: false }] : []
   })

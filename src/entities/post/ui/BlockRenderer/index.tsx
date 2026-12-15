@@ -7,6 +7,8 @@ import { EmbedBlock } from './EmbedBlock'
 import { QuoteBlock } from './QuoteBlock'
 import { HeadingBlock } from './HeadingBlock'
 import { PhotoGallery } from './PhotoGallery'
+import { PhotoCollectionView } from './PhotoCollectionView'
+import { isPhotoCollection } from '@/entities/post/photoCollection'
 import { getPostUrl } from '@/shared/lib/getPostUrl'
 import type { GalleryPhoto } from '@/shared/lib/mediaImageProps'
 import { normalizePublicLink } from '@/shared/lib/publicLink'
@@ -18,14 +20,18 @@ type AnyBlock = Block | SpecialBlock | { type: 'image'; key: string; alt?: strin
 
 export function BlockRenderer({ blocks, mediaBase }: { blocks: AnyBlock[]; mediaBase?: string }) {
   const photos: GalleryPhoto[] = []
-  function addPhoto(key: string, caption?: string): GalleryPhoto | null {
+  function resolvePhoto(key: string, caption?: string): GalleryPhoto | null {
     if (!key?.trim()) return null
     const src = normalizePublicLink(mediaBase === undefined ? getPostUrl(key) : getMediaUrl(key, mediaBase))
     if (!src) return null
     const url = new URL(src)
     const optimized = url.protocol === 'https:' && ['firsts3.ru', process.env.S3_ENDPOINT].includes(url.hostname)
-    const photo = { src, caption, optimized }
-    photos.push(photo)
+    return { src, caption, optimized }
+  }
+
+  function addPhoto(key: string, caption?: string): GalleryPhoto | null {
+    const photo = resolvePhoto(key, caption)
+    if (photo) photos.push(photo)
     return photo
   }
 
@@ -45,6 +51,11 @@ export function BlockRenderer({ blocks, mediaBase }: { blocks: AnyBlock[]; media
         const gridPhotos = block.photos.map(photo => addPhoto(photo.s3Key, photo.caption))
           .filter((photo): photo is GalleryPhoto => photo !== null)
         return gridPhotos.length > 0 && <PhotoGridBlock key={i} startIndex={index} columns={block.columns} photos={gridPhotos} />
+      }
+      case 'photoCollection': {
+        if (!isPhotoCollection(block)) return null
+        const collection = block.photos.flatMap(photo => resolvePhoto(photo.key, photo.caption) ?? [])
+        return <PhotoCollectionView key={i} photos={collection} layout={block.layout} title={block.title} />
       }
       case 'embed':     return <EmbedBlock     key={i} {...block} />
       case 'quote':     return <QuoteBlock     key={i} {...block} />

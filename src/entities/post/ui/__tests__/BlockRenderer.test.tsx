@@ -56,6 +56,29 @@ describe('BlockRenderer', () => {
     expect(screen.getByRole('img', { name: 'Сохранившееся фото' })).toBeInTheDocument()
   })
 
+  it('keeps new collections separate from one another and from legacy photographs', () => {
+    render(<BlockRenderer blocks={[
+      { type: 'photo', s3Key: 'before.jpg', caption: 'До галереи' },
+      { type: 'photoCollection', layout: 'grid', photos: [
+        { key: 'first.jpg', caption: 'Начало сетки' }, { key: 'last.jpg', caption: 'Конец сетки' },
+      ] },
+      { type: 'photoCollection', layout: 'carousel', photos: [{ key: 'carousel.jpg', caption: 'Кадр карусели' }] },
+      { type: 'photo', s3Key: 'after.jpg', caption: 'После галереи' },
+    ]} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Начало сетки' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.keyDown(dialog, { key: 'ArrowLeft' })
+    expect(within(dialog).getByRole('img', { name: 'Начало сетки' })).toBeInTheDocument()
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' })
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' })
+    expect(within(dialog).getByRole('img', { name: 'Конец сетки' })).toBeInTheDocument()
+    expect(within(dialog).getByText('2 / 2')).toBeInTheDocument()
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'Кадр карусели' }))
+    expect(within(screen.getByRole('dialog')).getByText('1 / 1')).toBeInTheDocument()
+  })
+
   it('navigates with horizontal swipes and closes only on a deliberate upward swipe', () => {
     render(<BlockRenderer blocks={[
       { type: 'photo', s3Key: 'one.jpg', caption: 'Первая' },
