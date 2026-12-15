@@ -11,6 +11,7 @@ import { articleFont } from '@/shared/lib/articleFont'
 import { SpecialProjectView } from '@/entities/post/ui/SpecialProject'
 import { formatDate } from '@/shared/lib/formatDate'
 import { extractLead } from '@/shared/lib/extractLead'
+import { getGeneratedPreviewImage, getPublicUrl, SITE_NAME } from '@/shared/lib/publicMetadata'
 import { CategoryChips } from '@/shared/ui/CategoryChips'
 import { MetaRow } from '@/shared/ui/MetaRow'
 import { ViewCounter } from './ViewCounter'
@@ -25,20 +26,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const post = await getPostBySlug(params.postSlug)
   if (!post) return {}
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? ''
-  const url = `${siteUrl}/post/${post.slug}`
+  const url = getPublicUrl(`/post/${encodeURIComponent(post.slug)}`)
   const description = extractLead(post.specialProject ?? post.body)?.slice(0, 160) ?? ''
-  const categoryName = post.categories[0]?.name ?? ''
 
-  // Если есть обложка — используем её, иначе генерируем OG-изображение с текстом
-  const ogImage = post.coverImageKey
-    ? getPostUrl(post.coverImageKey)
-    : `${siteUrl}/api/og?title=${encodeURIComponent(post.title)}${
-        categoryName ? `&category=${encodeURIComponent(categoryName)}` : ''
-      }`
+  const image = post.coverImageKey
+    ? { url: getPostUrl(post.coverImageKey), alt: post.title }
+    : getGeneratedPreviewImage(post.title, post.categories[0]?.name)
 
   return {
-    title: `${post.title} — PHL·ART`,
+    title: `${post.title} — ${SITE_NAME}`,
     description,
     alternates: { canonical: url },
     openGraph: {
@@ -46,15 +42,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: post.title,
       description,
       url,
-      siteName: 'PHL·ART',
-      images: [{ url: ogImage, width: 1200, height: 630 }],
+      siteName: SITE_NAME,
+      locale: 'ru_RU',
+      images: [image],
       ...(post.publishedAt && { publishedTime: post.publishedAt.toISOString() }),
     },
     twitter: {
       card: 'summary_large_image',
       title: post.title,
       description,
-      images: [ogImage],
+      images: [image],
     },
   }
 }

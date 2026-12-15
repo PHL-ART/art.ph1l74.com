@@ -8,6 +8,7 @@ import { getPostsByCategory } from '@/entities/post/queries'
 import { extractLead } from '@/shared/lib/extractLead'
 import { extractFirstPhotoKey } from '@/shared/lib/extractFirstPhoto'
 import { getPostUrl } from '@/shared/lib/getPostUrl'
+import { getWebsiteMetadata } from '@/shared/lib/publicMetadata'
 import { CategoryChips } from '@/shared/ui/CategoryChips'
 import { PostThumbnail } from '@/shared/ui/PostThumbnail'
 
@@ -40,20 +41,8 @@ export async function generateMetadata({
   const category = await getCategoryBySlug(params.categorySlug)
   if (!category) return {}
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? ''
   const description = category.description ?? `Материалы раздела «${category.name}»`
-
-  return {
-    title: `${category.name} — PHL·ART`,
-    description,
-    alternates: { canonical: `${siteUrl}/${category.slug}` },
-    openGraph: {
-      title: `${category.name} — PHL·ART`,
-      description,
-      url: `${siteUrl}/${category.slug}`,
-      siteName: 'PHL·ART',
-    },
-  }
+  return getWebsiteMetadata(`/${encodeURIComponent(category.slug)}`, category.name, description)
 }
 
 // ── Строка поста в списке категории ──────────────────────────────────────────

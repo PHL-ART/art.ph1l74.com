@@ -11,8 +11,10 @@ import { CategoryChips } from '@/shared/ui/CategoryChips'
 import { MetaRow } from '@/shared/ui/MetaRow'
 import { CARD_GRADIENTS, HERO_GRADIENT } from '@/shared/lib/gradients'
 import { extractFirstPhotoKey } from '@/shared/lib/extractFirstPhoto'
+import { getWebsiteMetadata, SITE_DESCRIPTION, SITE_NAME } from '@/shared/lib/publicMetadata'
 
 export const revalidate = 60
+export const metadata = getWebsiteMetadata('/', SITE_NAME, SITE_DESCRIPTION)
 
 export default async function HomePage() {
   const [featured, recent] = await Promise.all([getFeaturedPost(), getRecentPosts(12)])

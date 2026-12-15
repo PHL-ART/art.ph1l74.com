@@ -1,11 +1,12 @@
 import { ImageResponse } from 'next/og'
 import { NextRequest } from 'next/server'
+import { PREVIEW_IMAGE_SIZE, SITE_NAME } from '@/shared/lib/publicMetadata'
 
 export const runtime = 'edge'
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
-  const title = searchParams.get('title') ?? 'PHL·ART'
+  const title = searchParams.get('title') ?? SITE_NAME
   const category = searchParams.get('category') ?? ''
 
   return new ImageResponse(
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest) {
             textTransform: 'uppercase',
           }}
         >
-          PHL·ART
+          {SITE_NAME}
         </div>
 
         {/* Category */}
@@ -81,6 +82,6 @@ export async function GET(req: NextRequest) {
         </div>
       </div>
     ),
-    { width: 1200, height: 630 },
+    PREVIEW_IMAGE_SIZE,
   )
 }
