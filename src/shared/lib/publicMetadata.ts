@@ -8,10 +8,12 @@ export function getPublicUrl(path: string): URL {
   return new URL(path, process.env.NEXT_PUBLIC_SITE_URL || 'https://art.ph1l74.com')
 }
 
-export function getGeneratedPreviewImage(title: string, category?: string) {
+export function getGeneratedPreviewImage(title: string, category?: string, coverImageKey?: string | null) {
   const url = getPublicUrl('/api/og')
+  url.searchParams.set('v', '2')
   url.searchParams.set('title', title)
   if (category) url.searchParams.set('category', category)
+  if (coverImageKey) url.searchParams.set('cover', coverImageKey)
   return { url, alt: title, ...PREVIEW_IMAGE_SIZE }
 }
 
