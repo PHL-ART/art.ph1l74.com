@@ -29,17 +29,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const url = getPublicUrl(`/post/${encodeURIComponent(post.slug)}`)
   const description = extractLead(post.specialProject ?? post.body)?.slice(0, 160) ?? ''
 
-  const image = post.coverImageKey
-    ? { url: getPostUrl(post.coverImageKey), alt: post.title }
-    : getGeneratedPreviewImage(post.title, post.categories[0]?.name)
+  const title = `${post.title} — ${SITE_NAME}`
+  const image = getGeneratedPreviewImage(post.title, post.categories[0]?.name, post.coverImageKey)
 
   return {
-    title: `${post.title} — ${SITE_NAME}`,
+    title,
     description,
     alternates: { canonical: url },
     openGraph: {
       type: 'article',
-      title: post.title,
+      title,
       description,
       url,
       siteName: SITE_NAME,
@@ -49,7 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     },
     twitter: {
       card: 'summary_large_image',
-      title: post.title,
+      title,
       description,
       images: [image],
     },
