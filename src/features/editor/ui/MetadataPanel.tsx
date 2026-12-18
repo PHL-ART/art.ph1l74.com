@@ -4,6 +4,7 @@ import { Badge, ScrollArea, Switch } from '@mantine/core'
 
 import { CrossPostingDialogButton } from './CrossPostingDialogButton'
 import { DeletePostButton, studioActionClass } from '@/features/admin/ui/DeletePostButton'
+import { studioSecondary } from '@/shared/ui/StudioDialog'
 
 import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
@@ -46,6 +47,7 @@ interface Props {
   onCreateCategory: (name: string) => Promise<ComboboxOption>
   onCreateTag: (name: string) => Promise<ComboboxOption>
   onSave: () => void
+  onPreview?: () => void
   onPublish: () => void
   onScheduledAtChange: (v: string) => void
   onCancelSchedule: () => void
@@ -90,6 +92,7 @@ export function MetadataPanel({
   onCreateCategory,
   onCreateTag,
   onSave,
+  onPreview,
   onPublish,
   onScheduledAtChange,
   onCancelSchedule,
@@ -274,6 +277,7 @@ export function MetadataPanel({
 
         {!isPublished && <CrossPostingDialogButton providers={providers} channels={channelMap} onApply={onChannelsChange} />}
         <SourceLinksEditor postId={postId} platforms={sourcePlatforms} links={socialLinks} onChange={onSourceLinkChange} />
+        {onPreview && <button type="button" className={studioSecondary} onClick={onPreview}>Предпросмотр</button>}
 
         {/* Draft-only: show "Save Draft" button */}
         {!isPublished && (

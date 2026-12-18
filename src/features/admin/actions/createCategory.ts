@@ -16,7 +16,7 @@ function toSlug(name: string): string {
 
 export async function createCategory(
   name: string,
-): Promise<{ id: string; name: string }> {
+): Promise<{ id: string; name: string; slug: string }> {
   const session = await getServerSession(authOptions)
   if (!session) throw new Error('Unauthorized')
 
@@ -25,7 +25,7 @@ export async function createCategory(
 
   const cat = await prisma.category.create({
     data: { name: trimmed, slug: toSlug(trimmed) },
-    select: { id: true, name: true },
+    select: { id: true, name: true, slug: true },
   })
   return cat
 }

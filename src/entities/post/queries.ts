@@ -1,4 +1,5 @@
 import { prisma } from '@/shared/lib/prisma'
+import type { Prisma } from '@/generated/prisma'
 import type { PostPreview, PostFull, Block } from './types'
 import { readPostBlocks, readSpecialProject } from './specialProject'
 
@@ -66,17 +67,27 @@ export async function getPostBySlug(slug: string): Promise<PostFull | null> {
 
 export async function getPostsByCategory(
   categorySlug: string,
-  { page, limit }: { page: number; limit: number }
+  pagination: { page: number; limit: number }
 ): Promise<{ posts: PostPreview[]; total: number }> {
-  const where = {
-    status: 'PUBLISHED' as const,
-    format: 'ARTICLE' as const,
+  return getSectionPosts({
+    status: 'PUBLISHED',
+    format: 'ARTICLE',
     categories: { some: { slug: categorySlug } },
-  }
+  }, pagination)
+}
+
+export async function getPublishedSpecialProjects(pagination: { page: number; limit: number }) {
+  return getSectionPosts({ status: 'PUBLISHED', format: 'SPECIAL' }, pagination)
+}
+
+async function getSectionPosts(
+  where: Prisma.PostWhereInput,
+  { page, limit }: { page: number; limit: number },
+): Promise<{ posts: PostPreview[]; total: number }> {
   const [posts, total] = await prisma.$transaction([
     prisma.post.findMany({
       where,
-      orderBy: { publishedAt: 'desc' },
+      orderBy: [{ publishedAt: 'desc' }, { id: 'asc' }],
       skip: (page - 1) * limit,
       take: limit,
       select: postPreviewSelect,

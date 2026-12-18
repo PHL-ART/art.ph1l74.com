@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Logo } from './Logo'
 import { ThemeToggle } from './ThemeToggle'
+import { TOPS_SLUG, TOPS_TITLE } from '@/shared/lib/publicSections'
 
 interface Category {
   id: string
@@ -21,22 +22,25 @@ interface HeaderProps {
 interface NavCategoryLinkProps {
   category: Category
   isActive: boolean
-  className?: string
+  accent?: boolean
   onClick?: () => void
 }
 
-function NavCategoryLink({ category, isActive, className, onClick }: NavCategoryLinkProps) {
+const tops = { id: TOPS_SLUG, slug: TOPS_SLUG, name: TOPS_TITLE }
+
+function NavCategoryLink({ category, isActive, accent, onClick }: NavCategoryLinkProps) {
   return (
     <Link
       href={`/${category.slug}`}
       onClick={onClick}
-      className={`font-nav font-semibold text-[13px] tracking-[0.06em] uppercase pb-1 transition-colors ${className ?? ''}`}
+      className="font-nav font-semibold text-[13px] tracking-[0.06em] uppercase pb-1 transition-colors"
+      aria-current={isActive ? 'page' : undefined}
       style={{
-        color: isActive ? 'var(--color-text)' : 'var(--color-caption)',
+        color: isActive || accent ? 'var(--color-text)' : 'var(--color-caption)',
         borderBottom: isActive ? '2px solid var(--color-accent)' : '2px solid transparent',
       }}
     >
-      {category.name}
+      {accent ? <span className="tops-nav-label">{category.name}</span> : category.name}
     </Link>
   )
 }
@@ -102,6 +106,7 @@ export function Header({ categories }: HeaderProps) {
                 isActive={isActiveCat(cat.slug)}
               />
             ))}
+            <NavCategoryLink category={tops} isActive={isActiveCat(tops.slug)} accent />
           </nav>
 
           <div className="flex items-center gap-3">
@@ -182,6 +187,7 @@ export function Header({ categories }: HeaderProps) {
                   onClick={() => setMenuOpen(false)}
                 />
               ))}
+              <NavCategoryLink category={tops} isActive={isActiveCat(tops.slug)} accent onClick={() => setMenuOpen(false)} />
             </nav>
 
             {/* Поиск — в конце списка */}

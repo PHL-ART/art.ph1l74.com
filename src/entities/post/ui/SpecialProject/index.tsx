@@ -53,7 +53,7 @@ export function SpecialProjectView({ title, project, coverImageKey, mediaBase, p
               <path d="M4 12 12 4M5 4h7v7" />
             </svg>
           </a>}
-          <h1 className="font-display font-bold lowercase">{title.trim() || 'Без названия'}</h1>
+          <h1 className="font-display font-bold">{title.trim() || 'Без названия'}</h1>
           {project.description.trim() && <p className="font-body">{project.description}</p>}
         </div>
       </header>

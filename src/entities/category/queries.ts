@@ -4,7 +4,10 @@ import { isPhotoCollection } from '@/entities/post/photoCollection'
 import { readPostBlocks } from '@/entities/post/specialProject'
 
 export async function getPublicCategories(): Promise<Category[]> {
-  return prisma.category.findMany({ orderBy: { order: 'asc' } })
+  return prisma.category.findMany({
+    where: { posts: { some: { status: 'PUBLISHED', format: 'ARTICLE' } } },
+    orderBy: { order: 'asc' },
+  })
 }
 
 export async function getCategoryBySlug(slug: string): Promise<Category | null> {

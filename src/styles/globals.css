@@ -55,6 +55,34 @@ html body {
   font-family: var(--font-nav, sans-serif);
 }
 
+.tops-nav-label {
+  color: var(--color-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @supports (background-clip: text) {
+    .tops-nav-label {
+      display: inline-block;
+      color: transparent;
+      background-image: linear-gradient(105deg, var(--color-text) 32%, var(--color-accent) 50%, var(--color-text) 68%);
+      background-size: 300% 100%;
+      background-clip: text;
+      animation: tops-nav-sweep 8s ease-in-out infinite;
+    }
+
+    a:hover > .tops-nav-label,
+    a:focus-visible > .tops-nav-label {
+      color: var(--color-accent);
+      animation: none;
+    }
+  }
+}
+
+@keyframes tops-nav-sweep {
+  0% { background-position: 100% 0; }
+  20%, 100% { background-position: 0 0; }
+}
+
 .studio .font-display {
   font-family: var(--font-nav, sans-serif);
 }
