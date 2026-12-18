@@ -19,7 +19,10 @@ export default async function PostEditorPage({ params }: { params: { id: string 
       include: {
         categories: { select: { id: true, name: true } },
         tags: { select: { id: true, name: true } },
-        socialLinks: { select: { socialId: true, url: true, social: { select: { slug: true } } } },
+        socialLinks: {
+          select: { id: true, socialId: true, url: true, social: { select: { id: true, name: true, iconUrl: true, slug: true } } },
+          orderBy: { createdAt: 'asc' },
+        },
         publicationDeliveries: { select: { slug: true, state: true, error: true }, orderBy: { slug: 'asc' } },
         publicationSchedule: { select: { state: true, channels: true, error: true } },
       },
@@ -46,7 +49,8 @@ export default async function PostEditorPage({ params }: { params: { id: string 
         coverImageKey: post.coverImageKey,
         categories: post.categories,
         tags: post.tags,
-        socialLinks: post.socialLinks.map(({ socialId, url }) => ({ socialId, url })),
+        socialLinks: post.socialLinks,
+        publishedAt: post.publishedAt?.toISOString() ?? null,
         scheduledAt: post.scheduledAt?.toISOString() ?? null,
         publicationSchedule: post.publicationSchedule,
         deliveries: post.publicationDeliveries.map(delivery => ({

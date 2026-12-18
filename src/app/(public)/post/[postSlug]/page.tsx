@@ -2,18 +2,14 @@ export const dynamic = 'force-dynamic'
 
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
-import Image from 'next/image'
 import { getPostBySlug } from '@/entities/post/queries'
-import { BlockRenderer } from '@/entities/post/ui/BlockRenderer'
+import { ArticleView } from '@/entities/post/ui/ArticleView'
 import { ReadingProgress, SocialLinks } from '@/shared/ui'
-import { getMediaBaseUrl, getPostUrl } from '@/shared/lib/getPostUrl'
+import { getMediaBaseUrl } from '@/shared/lib/getPostUrl'
 import { articleFont } from '@/shared/lib/articleFont'
 import { SpecialProjectView } from '@/entities/post/ui/SpecialProject'
-import { formatDate } from '@/shared/lib/formatDate'
 import { extractLead } from '@/shared/lib/extractLead'
 import { getGeneratedPreviewImage, getPublicUrl, SITE_NAME } from '@/shared/lib/publicMetadata'
-import { CategoryChips } from '@/shared/ui/CategoryChips'
-import { MetaRow } from '@/shared/ui/MetaRow'
 import { ViewCounter } from './ViewCounter'
 
 export const revalidate = 300
@@ -69,72 +65,11 @@ export default async function PostPage({ params }: Props) {
     </div>
   )
 
-  const date = formatDate(post.publishedAt)
-
   return (
     <>
       <ReadingProgress />
       <ViewCounter postSlug={params.postSlug} />
-
-      <article className={articleFont.variable}>
-        {/* ── Герой с обложкой (только если есть coverImageKey) ────── */}
-        {post.coverImageKey && (
-          <div
-            className="relative w-full overflow-hidden"
-            style={{ height: 'clamp(200px, 28vh, 340px)' }}
-          >
-            <Image
-              src={getPostUrl(post.coverImageKey)}
-              alt={post.title}
-              fill
-              priority
-              className="object-cover"
-              sizes="100vw"
-            />
-            <div
-              className="absolute inset-0"
-              style={{ background: 'linear-gradient(to bottom, transparent 30%, var(--color-bg) 100%)' }}
-            />
-          </div>
-        )}
-
-        {/* ── Шапка поста ─────────────────────────────────────────── */}
-        <div className="mx-auto max-w-[48rem] px-5 pb-12 md:px-10 md:pb-16">
-          <header style={{ marginTop: post.coverImageKey ? '-32px' : '48px', position: 'relative', zIndex: 1 }}>
-            <CategoryChips
-              categories={post.categories}
-              size="large"
-              className="mb-[16px]"
-            />
-
-            <h1
-              className="font-display font-bold lowercase"
-              style={{
-                fontSize: 'clamp(32px, 3.6vw, 54px)',
-                lineHeight: '1.0',
-                letterSpacing: '-0.015em',
-                color: 'var(--color-text)',
-                margin: '0 0 20px',
-              }}
-            >
-              {post.title}
-            </h1>
-
-            <MetaRow
-              date={date}
-              tags={post.tags}
-              color="var(--color-caption)"
-              className="mb-[48px] text-[12px]"
-            />
-          </header>
-
-          {/* ── Тело поста ────────────────────────────────────────── */}
-          <BlockRenderer blocks={post.body} />
-
-          {/* ── Социальные ссылки ─────────────────────────────────── */}
-          <SocialLinks links={post.socialLinks} />
-        </div>
-      </article>
+      <ArticleView {...post} blocks={post.body} mediaBase={getMediaBaseUrl()} />
     </>
   )
 }

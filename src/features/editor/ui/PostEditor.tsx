@@ -1,7 +1,6 @@
 'use client'
 
 import { ScrollArea } from '@mantine/core'
-import { StudioDialog } from '@/shared/ui/StudioDialog'
 
 import { useMediaBaseUrl } from '@/features/media/ui/MediaBaseProvider'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
@@ -46,7 +45,9 @@ import { SpecialContentNode } from './SpecialContentNode'
 import { SpecialProjectSidebar } from './SpecialProjectSidebar'
 import { specialBlocksToHtml, tiptapToSpecialBlocks } from '../lib/specialConverter'
 import { SpecialProjectView } from '@/entities/post/ui/SpecialProject'
+import { ArticleView, type ArticleViewProps } from '@/entities/post/ui/ArticleView'
 import { articleFont } from '@/shared/lib/articleFont'
+import { PostPreviewDialog } from './PostPreviewDialog'
 
 interface PostData {
   id: string
@@ -59,7 +60,8 @@ interface PostData {
   coverImageKey: string | null
   categories: { id: string; name: string }[]
   tags: { id: string; name: string }[]
-  socialLinks: PostSourceLink[]
+  socialLinks: (PostSourceLink & ArticleViewProps['socialLinks'][number])[]
+  publishedAt: string | null
   scheduledAt: string | null
   publicationSchedule: EditorPublicationSchedule | null
   deliveries: EditorDelivery[]
@@ -67,8 +69,8 @@ interface PostData {
 
 interface Props {
   post: PostData
-  allCategories: { id: string; name: string }[]
-  allTags: { id: string; name: string }[]
+  allCategories: ArticleViewProps['categories']
+  allTags: ArticleViewProps['tags']
   sourcePlatforms: SourcePlatform[]
 }
 
@@ -267,8 +269,8 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
   const [isFeatured, setIsFeatured] = useState(post.isFeatured)
   const [selectedCategoryIds, setSelectedCategoryIds] = useState(post.categories.map(c => c.id))
   const [selectedTagIds, setSelectedTagIds] = useState(post.tags.map(t => t.id))
-  const [allCategories, setAllCategories] = useState<ComboboxOption[]>(initCategories)
-  const [allTags, setAllTags] = useState<ComboboxOption[]>(initTags)
+  const [allCategories, setAllCategories] = useState(initCategories)
+  const [allTags, setAllTags] = useState(initTags)
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved')
   const [publishError, setPublishError] = useState<string | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -281,7 +283,7 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
   const [chapterId, setChapterId] = useState(project?.chapters[0]?.id ?? null)
   const [removedChapter, setRemovedChapter] = useState<{ chapter: SpecialChapter; index: number } | null>(null)
   const [coverImageKey, setCoverImageKey] = useState(post.coverImageKey)
-  const [previewProject, setPreviewProject] = useState<SpecialProject | null>(null)
+  const [preview, setPreview] = useState<{ blocks: Block[] } | SpecialProject | null>(null)
   const chapter = project?.chapters.find(item => item.id === chapterId)
   const [channelOverrides, setChannelOverrides] = useState<Record<string, boolean>>({})
   const [providers, setProviders] = useState<{ id: string; name: string; slug: string }[]>([])
@@ -394,6 +396,12 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
       markUnsaved()
     },
   }, [chapterId])
+
+  function openPreview() {
+    const currentProject = captureProject(editor)
+    if (currentProject) setPreview(currentProject)
+    else if (editor) setPreview(tiptapJsonToBlocks(editor.getJSON() as unknown as TiptapDoc))
+  }
 
   const doSave = useCallback(async () => {
     if (!editor && !projectRef.current) return false
@@ -606,7 +614,7 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
           onRemoveCover={() => { setCoverImageKey(null); markUnsaved() }}
           onSelect={id => { captureProject(editor); setChapterId(id) }} onAdd={addChapter} onMove={moveChapter} onDelete={deleteChapter}
           onUndo={removedChapter ? undoChapterDeletion : null}
-          onPreview={() => setPreviewProject(captureProject(editor))}
+          onPreview={openPreview}
         />}
         <div
           className="flex min-h-0 min-w-0 flex-1 flex-col"
@@ -656,6 +664,7 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
           onCreateCategory={handleCreateCategory}
           onCreateTag={handleCreateTag}
           onSave={handleSave}
+          onPreview={!project && editor ? openPreview : undefined}
           onPublish={handlePublish}
           onScheduledAtChange={setDateOverride}
           timeZone={timeZone}
@@ -680,13 +689,16 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
         allowExternal={!project}
         libraryOnly={photoInsert !== 'image'}
       />
-      {previewProject && <StudioDialog title="Предпросмотр спецпроекта" size={1280} onClose={() => setPreviewProject(null)}>
-        <ScrollArea.Autosize mah="75dvh" type="auto" scrollbars="y" offsetScrollbars="present"
-          viewportRef={node => { if (node) node.dataset.specialScroll = '' }}
-          className={`${articleFont.variable} bg-[var(--color-bg)]`}>
-          <SpecialProjectView title={title} project={previewProject} coverImageKey={coverImageKey} mediaBase={mediaBase} preview />
-        </ScrollArea.Autosize>
-      </StudioDialog>}
+      {preview && <PostPreviewDialog onClose={() => setPreview(null)}>
+        {'chapters' in preview ? (
+          <SpecialProjectView title={title} project={preview} coverImageKey={coverImageKey} mediaBase={mediaBase} preview />
+        ) : (
+          <ArticleView title={title.trim() || 'Без названия'} blocks={preview.blocks}
+            coverImageKey={coverImageKey} mediaBase={mediaBase} publishedAt={post.publishedAt}
+            categories={allCategories.filter(category => selectedCategoryIds.includes(category.id))}
+            tags={allTags.filter(tag => selectedTagIds.includes(tag.id))} socialLinks={post.socialLinks} preview />
+        )}
+      </PostPreviewDialog>}
     </div>
   )
 }
