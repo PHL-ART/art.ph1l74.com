@@ -31,6 +31,7 @@ export function ArchiveView({ selectedPostId, onSelectPost, onDeleted, onBulkUpd
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState<string | null>(null)
   const [tag, setTag] = useState<string | null>(null)
+  const [specialOnly, setSpecialOnly] = useState(false)
   const [page, setPage] = useState(1)
   const [loadedPage, setLoadedPage] = useState(1)
   const [total, setTotal] = useState(0)
@@ -52,6 +53,7 @@ export function ArchiveView({ selectedPostId, onSelectPost, onDeleted, onBulkUpd
       const params = new URLSearchParams({ mode: 'archive', status: 'PUBLISHED', search: search.trim(), page: String(page), ...order })
       if (category) params.set('category', category)
       if (tag) params.set('tag', tag)
+      if (specialOnly) params.set('format', 'SPECIAL')
       try {
         const data = await fetchAdminPosts<{ posts: AdminPost[]; total: number; page: number }>(params.toString(), controller.signal)
         if (!controller.signal.aborted) {
@@ -70,7 +72,7 @@ export function ArchiveView({ selectedPostId, onSelectPost, onDeleted, onBulkUpd
       clearTimeout(timer)
       controller.abort()
     }
-  }, [search, category, tag, page, order, revision])
+  }, [search, category, tag, specialOnly, page, order, revision])
 
   function sortBy(sort: ArchiveSort) {
     resetPage()
@@ -138,6 +140,11 @@ export function ArchiveView({ selectedPostId, onSelectPost, onDeleted, onBulkUpd
           <Select label="Раздел" searchable clearable clearButtonProps={{ 'aria-label': 'Очистить раздел' }}
             data={filterOptions(taxonomy?.categories)} value={category} disabled={saving || !taxonomy} placeholder="Все разделы"
             nothingFoundMessage="Разделы не найдены" onChange={value => { resetPage(); setCategory(value) }} />
+          <label className="flex items-center gap-2 text-sm sm:col-span-3">
+            <input type="checkbox" checked={specialOnly} disabled={saving}
+              onChange={event => { resetPage(); setSpecialOnly(event.currentTarget.checked) }} />
+            Только спецпроекты
+          </label>
           <Select label="Сортировка" className="sm:col-span-3 lg:hidden" allowDeselect={false}
             data={SORT_OPTIONS.map(({ label }, index) => ({ label, value: String(index) }))}
             value={String(optionIndex)} disabled={saving} onChange={value => {

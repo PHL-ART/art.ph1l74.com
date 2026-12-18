@@ -52,9 +52,14 @@ export async function publishOnSite(postId: string, now: Date, scheduledFor?: Da
           }
           : { status: { in: ['DRAFT', 'SCHEDULED'] } }),
       },
-      data: { status: 'PUBLISHED', publishedAt: now, scheduledAt: null },
+      data: { status: 'PUBLISHED', scheduledAt: null },
     })
     if (!changed.count) return null
+    // Imported specials can already have an editorial publication date.
+    await tx.post.updateMany({
+      where: { id: postId, OR: [{ format: 'ARTICLE' }, { publishedAt: null }] },
+      data: { publishedAt: now },
+    })
     await assertPublishableSpecial(tx, postId)
 
     let channels = immediateChannels
