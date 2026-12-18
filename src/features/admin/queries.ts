@@ -5,6 +5,7 @@ import type { Prisma } from '@/generated/prisma'
 export interface ArchiveFilters {
   search?: string
   status?: string
+  specialOnly?: boolean
   categorySlug?: string
   tagSlug?: string
   sort?: ArchiveSort
@@ -64,6 +65,7 @@ export async function getArchivePosts(): Promise<AdminPost[]> {
 
 function archiveWhere(filters: ArchiveFilters): Prisma.PostWhereInput {
   const where: Prisma.PostWhereInput = {}
+  if (filters.specialOnly) where.format = 'SPECIAL'
 
   if (filters.search) {
     where.title = { contains: filters.search, mode: 'insensitive' }

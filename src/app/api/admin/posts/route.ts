@@ -33,6 +33,7 @@ async function loadPosts(searchParams: URLSearchParams) {
     const filters: ArchiveFilters = {
       search: searchParams.get('search') ?? undefined,
       status: searchParams.get('status') ?? undefined,
+      specialOnly: searchParams.get('format') === 'SPECIAL',
       categorySlug: searchParams.get('category') ?? undefined,
       tagSlug: searchParams.get('tag') ?? undefined,
       sort: sort === 'title' || sort === 'publishedAt' || sort === 'viewCount' ? sort : undefined,

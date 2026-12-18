@@ -9,6 +9,19 @@ vi.mock('../lib/fetchAdminPosts', () => ({ fetchAdminPosts: mocks.fetchPosts }))
 vi.mock('../actions/bulkEditPublished', () => ({ bulkEditPublished: mocks.bulkEdit }))
 vi.mock('../actions/deletePost', () => ({ deletePost: vi.fn() }))
 
+it('requests published special projects when the format filter is selected', async () => {
+  mocks.fetchPosts.mockResolvedValue({ posts: [], total: 0, page: 1 })
+  renderStudioTest(<ArchiveView selectedPostId={null} onSelectPost={vi.fn()} onDeleted={vi.fn()} onBulkUpdated={vi.fn()}
+    taxonomy={{ categories: [], tags: [] }} panelContext={{ tagOptions: [], sourcePlatforms: [], onTagsSaved: vi.fn(), onLinksSaved: vi.fn() }} />)
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Только спецпроекты' }))
+  await waitFor(() => {
+    const params = new URLSearchParams(mocks.fetchPosts.mock.lastCall?.[0])
+    expect(params.get('status')).toBe('PUBLISHED')
+    expect(params.get('format')).toBe('SPECIAL')
+    expect(params.get('page')).toBe('1')
+  })
+})
+
 it('sends only checked rows with one replacement section and refreshes the archive on success', async () => {
   const posts: AdminPost[] = ['Первый', 'Второй', 'Третий'].map((title, index) => ({
     id: String(index), title, slug: String(index), status: 'PUBLISHED',
