@@ -1,5 +1,5 @@
 import { isSpecialBlock, type SpecialContent } from '@/entities/post/specialProject'
-import { blocksToHtml, isLegacyEditorBlock, tiptapJsonToBlocks, type TiptapDoc } from './tiptapConverter'
+import { blocksToHtml, isLegacyEditorBlock, tiptapJsonToBlocks, type Block, type TiptapDoc } from './tiptapConverter'
 
 export function specialBlocksToHtml(blocks: SpecialContent[], mediaBase: string): string {
   return blocks.map(block => {
@@ -18,6 +18,8 @@ export function tiptapToSpecialBlocks(doc: TiptapDoc): SpecialContent[] {
     const editable = node.type === 'heading' && node.attrs?.level !== 2 && node.attrs?.level !== 3
       ? { ...node, attrs: { ...node.attrs, level: 3 } }
       : node
-    return tiptapJsonToBlocks({ type: 'doc', content: [editable] }).blocks.filter(block => !isLegacyEditorBlock(block))
+    return tiptapJsonToBlocks({ type: 'doc', content: [editable] }).blocks.filter(
+      (block): block is Extract<Block, SpecialContent> => block.type !== 'audio' && !isLegacyEditorBlock(block),
+    )
   })
 }

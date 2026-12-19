@@ -29,6 +29,7 @@
     "dayjs": "^1.11.23",
     "dompurify": "^3.4.11",
     "isomorphic-dompurify": "^3.18.0",
+    "music-metadata": "^11.12.3",
     "next": "14.2.35",
     "next-auth": "^4.24.14",
     "pg": "^8.22.0",
