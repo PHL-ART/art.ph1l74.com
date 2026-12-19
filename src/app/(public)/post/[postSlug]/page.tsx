@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { getPostBySlug } from '@/entities/post/queries'
+import { getRelatedPosts } from '@/entities/post/relatedPosts'
 import { ArticleView } from '@/entities/post/ui/ArticleView'
 import { ReadingProgress, SocialLinks } from '@/shared/ui'
 import { getMediaBaseUrl } from '@/shared/lib/getPostUrl'
@@ -65,11 +66,12 @@ export default async function PostPage({ params }: Props) {
     </div>
   )
 
+  const relatedPosts = await getRelatedPosts(post.id)
   return (
     <>
       <ReadingProgress />
       <ViewCounter postSlug={params.postSlug} />
-      <ArticleView {...post} blocks={post.body} mediaBase={getMediaBaseUrl()} />
+      <ArticleView {...post} blocks={post.body} mediaBase={getMediaBaseUrl()} relatedPosts={relatedPosts} />
     </>
   )
 }
