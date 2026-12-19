@@ -4,6 +4,7 @@ import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { normalizeSpecialCardLink, type SpecialBlock, type SpecialCard } from '@/entities/post/specialProject'
 import { CardTaglines, SpecialCardFrame } from './SpecialCardFrame'
 import { Tilt } from '@/shared/ui/Tilt'
+import { ScrollCards } from './ScrollCards'
 import styles from './specialProject.module.css'
 
 function Card({ card, mediaBase, compact }: { card: SpecialCard; mediaBase: string; compact?: boolean }) {
@@ -35,8 +36,7 @@ export function SpecialBlockView({ block, mediaBase }: { block: SpecialBlock; me
   const items = block.items.filter(card => card.title.trim() || card.imageKey || card.description.trim())
   if (!items.length) return null
   if (block.type === 'card') return <Card card={items[0]} mediaBase={mediaBase} />
-  return <div className={`${styles.scrollCards} scrollbar-without-buttons`}
-    tabIndex={items.length > 2 ? 0 : undefined} role="group" aria-label="Список карточек">
+  return <ScrollCards focusable={items.length > 2}>
     {items.map((card, index) => <Card key={index} card={card} mediaBase={mediaBase} compact />)}
-  </div>
+  </ScrollCards>
 }
