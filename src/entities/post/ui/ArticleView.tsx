@@ -6,6 +6,8 @@ import { MetaRow } from '@/shared/ui/MetaRow'
 import { articleFont } from '@/shared/lib/articleFont'
 import { formatDate } from '@/shared/lib/formatDate'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
+import type { RelatedPost } from '../relatedPosts'
+import { RelatedPosts } from './RelatedPosts'
 
 export interface ArticleViewProps {
   title: string
@@ -17,9 +19,10 @@ export interface ArticleViewProps {
   blocks: Parameters<typeof BlockRenderer>[0]['blocks']
   mediaBase: string
   preview?: boolean
+  relatedPosts?: RelatedPost[]
 }
 
-export function ArticleView({ title, coverImageKey, publishedAt, categories, tags, socialLinks, blocks, mediaBase, preview }: ArticleViewProps) {
+export function ArticleView({ title, coverImageKey, publishedAt, categories, tags, socialLinks, blocks, mediaBase, preview, relatedPosts }: ArticleViewProps) {
   const date = formatDate(publishedAt)
   const cover = coverImageKey && getMediaUrl(coverImageKey, mediaBase)
   return (
@@ -80,6 +83,7 @@ export function ArticleView({ title, coverImageKey, publishedAt, categories, tag
 
         {/* ── Социальные ссылки ─────────────────────────────────── */}
         <SocialLinks links={socialLinks} />
+        {relatedPosts && <RelatedPosts posts={relatedPosts} mediaBase={mediaBase} />}
       </div>
     </article>
   )
