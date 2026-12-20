@@ -15,6 +15,8 @@ import { normalizePublicLink } from '@/shared/lib/publicLink'
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import type { SpecialBlock } from '@/entities/post/specialProject'
 import { SpecialBlockView } from '../SpecialProject/SpecialBlockView'
+import { AudioEpisodeCard } from '@/features/audio/ui/AudioEpisodeCard'
+import { isAudioBlock } from '@/entities/post/audioBlock'
 
 type AnyBlock = Block | SpecialBlock | { type: 'image'; key: string; alt?: string; caption?: string }
 
@@ -56,6 +58,13 @@ export function BlockRenderer({ blocks, mediaBase }: { blocks: AnyBlock[]; media
         if (!isPhotoCollection(block)) return null
         const collection = block.photos.flatMap(photo => resolvePhoto(photo.key, photo.caption) ?? [])
         return <PhotoCollectionView key={i} photos={collection} layout={block.layout} title={block.title} />
+      }
+      case 'audio': {
+        if (!isAudioBlock(block) || !block.key.trim() || !block.title.trim()) return null
+        const src = normalizePublicLink(mediaBase === undefined ? getPostUrl(block.key) : getMediaUrl(block.key, mediaBase))
+        if (!src) return null
+        const cover = `/api/audio-cover?key=${encodeURIComponent(block.key)}`
+        return <AudioEpisodeCard key={i} src={src} title={block.title.trim()} series={block.series?.trim()} cover={cover} />
       }
       case 'embed':     return <EmbedBlock     key={i} {...block} />
       case 'quote':     return <QuoteBlock     key={i} {...block} />

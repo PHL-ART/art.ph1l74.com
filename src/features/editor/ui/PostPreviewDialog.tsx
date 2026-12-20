@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { ScrollArea } from '@mantine/core'
 import { articleFont } from '@/shared/lib/articleFont'
 import { StudioDialog, studioSecondary } from '@/shared/ui/StudioDialog'
+import { AudioPlayerProvider } from '@/features/audio/ui/AudioPlayerProvider'
 
 export function PostPreviewDialog({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   const [fullScreen, setFullScreen] = useState(false)
@@ -22,7 +23,9 @@ export function PostPreviewDialog({ children, onClose }: { children: ReactNode; 
         type="auto" scrollbars="y" offsetScrollbars="present"
         viewportRef={node => { if (node) node.dataset.specialScroll = '' }}
         className={`${articleFont.variable} bg-[var(--color-bg)]`}>
-        <div className="mx-auto max-w-[1440px]">{children}</div>
+        <AudioPlayerProvider>
+          <div className="mx-auto max-w-[1440px]">{children}</div>
+        </AudioPlayerProvider>
       </ScrollArea.Autosize>
     </StudioDialog>
   )

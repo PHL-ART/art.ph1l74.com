@@ -6,6 +6,7 @@ import { ActionIcon, Button, Divider, Group } from '@mantine/core'
 import { newSpecialCard } from '@/entities/post/specialProject'
 import { normalizePublicLink } from '@/shared/lib/publicLink'
 import { InsertPhotoMenu, type PhotoInsert } from './InsertPhotoMenu'
+import { insertMediaBlocks } from '../lib/insertMediaBlocks'
 
 interface Props {
   editor: Editor | null
@@ -107,6 +108,12 @@ export function EditorToolbar({ editor, onInsertImage, special = false }: Props)
       ))}
       <Divider orientation="vertical" mx={4} />
       <InsertPhotoMenu onSelect={onInsertImage} />
+      {!special && <Button type="button" variant="subtle" color="dark.2" size="compact-sm"
+        onMouseDown={event => event.preventDefault()} onClick={() => insertMediaBlocks(editor, [
+          { type: 'audioBlock', attrs: { block: { type: 'audio', key: '', title: '' } } },
+        ])}>
+        Аудио
+      </Button>}
       {special && <div className="flex flex-wrap justify-center gap-1 border-l border-white/10 pl-1">
         {[
           { label: 'Текст', action: () => editor.chain().focus().insertContent({ type: 'paragraph' }).run() },

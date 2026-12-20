@@ -31,6 +31,7 @@ import { createTag } from '@/features/admin/actions/createTag'
 import type { ComboboxOption } from './ComboboxSelect'
 import { AdminSidebar } from '@/features/admin/ui/AdminSidebar'
 import { EditorToolbar } from './EditorToolbar'
+import { AudioBlockNode } from './AudioBlockNode'
 import type { PhotoInsert } from './InsertPhotoMenu'
 import { PhotoCollectionNode } from './PhotoCollectionNode'
 import { LegacyPostBlockNode } from './LegacyPostBlockNode'
@@ -370,7 +371,7 @@ export function PostEditor({ post, allCategories: initCategories, allTags: initT
       PhotoCollectionNode,
       Placeholder.configure({ placeholder: 'Начните писать...' }),
       ImageSelectionExtension,
-      ...(project ? [SpecialContentNode.configure({ chooseImage: chooseSpecialImage })] : [PasteImageUrlExtension, LegacyPostBlockNode]),
+      ...(project ? [SpecialContentNode.configure({ chooseImage: chooseSpecialImage })] : [PasteImageUrlExtension, LegacyPostBlockNode, AudioBlockNode]),
     ],
     content: project
       ? specialBlocksToHtml(projectRef.current?.chapters.find(item => item.id === chapterId)?.blocks ?? [], mediaBase)

@@ -1,5 +1,6 @@
 import { readPostBlocks, readSpecialProject, specialPublicationError } from '@/entities/post/specialProject'
 import { isPhotoCollection } from '@/entities/post/photoCollection'
+import { isAudioBlock } from '@/entities/post/audioBlock'
 import type { Post, Prisma } from '@/generated/prisma'
 import { extractPhotoKeys } from '@/shared/lib/extractFirstPhoto'
 import { InvalidSpecialProject } from '@/features/admin/scheduling/specialPublication'
@@ -18,18 +19,26 @@ export async function postMediaUpdate(
   if (stored.format !== 'SPECIAL') {
     if (readSpecialProject(data.body)) throw new InvalidSpecialProject('Формат документа не совпадает с форматом публикации')
     if (data.body === undefined) return undefined
-    const keys = collectionKeys(data.body)
-    const previous = collectionKeys(stored.body)
-    if (!keys.length && !previous.length) return undefined
+    const audio = readPostBlocks(data.body).filter(isAudioBlock)
+    const previousAudio = readPostBlocks(stored.body).filter(isAudioBlock)
+    const images = collectionKeys(data.body)
+    const tracks = Array.from(new Set(audio.flatMap(block => block.key || [])))
+    const previous = new Set([
+      ...collectionKeys(stored.body),
+      ...previousAudio.flatMap(block => [block.key, block.coverKey]).filter((key): key is string => Boolean(key)),
+    ])
+    if (!images.length && !tracks.length && !previous.size) return undefined
 
-    const referenced = new Set(extractPhotoKeys(data.body))
+    const referenced = new Set([...extractPhotoKeys(data.body), ...images, ...tracks])
     const cover = data.coverImageKey === undefined ? stored.coverImageKey : data.coverImageKey
-    const removed = previous.filter(key => key !== cover && !referenced.has(key))
-    const files = keys.length
-      ? await tx.mediaFile.findMany({ where: { key: { in: keys }, type: 'IMAGE' }, select: { id: true } })
-      : []
-    if (files.length !== keys.length) throw new InvalidSpecialProject('Выбери изображения из медиатеки')
-    return { connect: files, disconnect: removed.map(key => ({ key })) }
+    const removed = Array.from(previous).flatMap(key => key !== cover && !referenced.has(key) ? [{ key }] : [])
+    const [imageFiles, audioFiles] = await Promise.all([
+      images.length ? tx.mediaFile.findMany({ where: { key: { in: images }, type: 'IMAGE' }, select: { id: true } }) : [],
+      tracks.length ? tx.mediaFile.findMany({ where: { key: { in: tracks }, type: 'AUDIO' }, select: { id: true } }) : [],
+    ])
+    if (imageFiles.length !== images.length) throw new InvalidSpecialProject('Выбери изображения из медиатеки')
+    if (audioFiles.length !== tracks.length) throw new InvalidSpecialProject('Выбери аудио из медиатеки')
+    return { connect: [...imageFiles, ...audioFiles], disconnect: removed }
   }
   const project = readSpecialProject(data.body ?? stored.body)
   if (!project) throw new InvalidSpecialProject('Не удалось прочитать структуру спецпроекта')

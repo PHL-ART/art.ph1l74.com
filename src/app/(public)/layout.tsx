@@ -1,19 +1,21 @@
+import type { Viewport } from 'next'
 import { Header } from '@/shared/ui/Header'
 import { Footer } from '@/shared/ui/Footer'
 import { getPublicCategories } from '@/entities/category/queries'
+import { AudioPlayerProvider } from '@/features/audio/ui/AudioPlayerProvider'
+import { PublicArticleNavigation } from '@/shared/ui/PublicArticleNavigation'
+
+export const viewport: Viewport = { viewportFit: 'cover' }
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const categories = await getPublicCategories()
   return (
-    <>
+    <AudioPlayerProvider dock>
       <Header categories={categories} />
-      <main
-        className="min-h-screen"
-        style={{ maxWidth: '1440px', margin: '0 auto' }}
-      >
+      <PublicArticleNavigation categorySlugs={categories.map(category => category.slug)}>
         {children}
-      </main>
+      </PublicArticleNavigation>
       <Footer />
-    </>
+    </AudioPlayerProvider>
   )
 }

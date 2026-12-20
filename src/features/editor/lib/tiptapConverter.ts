@@ -1,6 +1,7 @@
 import { getMediaUrl } from '@/shared/lib/mediaUrl'
 import { normalizePublicLink } from '@/shared/lib/publicLink'
 import { isPhotoCollection, type PhotoCollection } from '@/entities/post/photoCollection'
+import { isAudioBlock, type AudioBlock } from '@/entities/post/audioBlock'
 import type { Block as PublicBlock } from '@/entities/post/types'
 
 export type LegacyEditorBlock = Extract<PublicBlock, { type: 'photo' | 'photoGrid' | 'panorama' | 'quote' | 'embed' }>
@@ -10,6 +11,7 @@ export type Block =
   | { type: 'heading'; level: 2 | 3; text: string }
   | { type: 'image'; key: string; alt?: string; caption?: string }
   | PhotoCollection
+  | AudioBlock
   | LegacyEditorBlock
 
 export interface TiptapTextNode {
@@ -122,6 +124,7 @@ export function blocksToHtml(body: { blocks: Block[] }, mediaBase = ''): string 
         return `<img src="${escapeHtml(src)}" data-key="${escapeHtml(block.key)}"${alt}${caption} />`
       }
       if (isPhotoCollection(block)) return `<div data-photo-collection="${serializePhotoCollection(block)}"></div>`
+      if (isAudioBlock(block)) return `<div data-audio-block="${encodeURIComponent(JSON.stringify(block))}"></div>`
       if (isLegacyEditorBlock(block)) return `<div data-legacy-post-block="${encodeURIComponent(JSON.stringify(block))}"></div>`
       return ''
     })
@@ -151,6 +154,12 @@ export function tiptapJsonToBlocks(doc: TiptapDoc): { blocks: Block[] } {
       }]
     }
     if (node.type === 'photoCollection') return isPhotoCollection(node.attrs?.block) ? [node.attrs.block] : []
+    if (node.type === 'audioBlock') {
+      const block = node.attrs?.block
+      if (!isAudioBlock(block)) return []
+      const { type, key, title, series } = block
+      return [{ type, key, title, ...(series === undefined ? {} : { series }) }]
+    }
     if (node.type === 'legacyPostBlock') return isLegacyEditorBlock(node.attrs?.block) ? [node.attrs.block] : []
     const html = structuredHtml(node)
     return html ? [{ type: 'text' as const, html, isLead: false }] : []
