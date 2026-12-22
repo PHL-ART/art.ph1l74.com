@@ -13,7 +13,7 @@ export function AudioEpisodeCard({ src, title, series, cover }: {
   cover?: string | null
 }) {
   const card = useRef<HTMLElement>(null)
-  const { active, playback, toggle, seek, setVisible, dock } = useAudioPlayer()
+  const { active, playback, toggle, seek, rate, setRate, setVisible, dock } = useAudioPlayer()
   const episode = { src, title }
   const isActive = isSameEpisode(active, episode)
 
@@ -38,7 +38,8 @@ export function AudioEpisodeCard({ src, title, series, cover }: {
         {series && <p className={styles.series}>{series}</p>}
         <p className={styles.title}>{title}</p>
       </div>
-      <AudioControls title={title} playback={isActive ? playback : undefined} toggle={() => toggle(episode)} seek={seek} />
+      <AudioControls title={title} playback={isActive ? playback : undefined} toggle={() => toggle(episode)} seek={seek}
+        rate={rate} setRate={setRate} />
     </section>
   )
 }

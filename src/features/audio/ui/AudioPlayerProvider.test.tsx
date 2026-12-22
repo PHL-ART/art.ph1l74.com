@@ -2,6 +2,9 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AudioEpisodeCard } from './AudioEpisodeCard'
 import { AudioPlayerProvider } from './AudioPlayerProvider'
+import { StorageNotice, StoragePreferencesProvider, StorageSettingsButton } from '@/shared/ui/StoragePreferences'
+import { CONSENT_KEY } from '@/shared/lib/browserStorage'
+import { readAudioProgress } from '../model/audioProgress'
 
 const first = { src: 'https://storage.example.test/media/first.mp3', title: 'Первый выпуск' }
 const second = { src: 'https://storage.example.test/media/second.mp3', title: 'Второй выпуск' }
@@ -32,6 +35,7 @@ function mockMedia(audio: HTMLAudioElement) {
   }
   vi.spyOn(audio, 'play').mockImplementation(async () => { state.paused = false })
   vi.spyOn(audio, 'pause').mockImplementation(() => { state.paused = true })
+  vi.spyOn(audio, 'load').mockImplementation(() => {})
   return state
 }
 
@@ -53,7 +57,84 @@ beforeEach(() => {
 
 afterEach(() => {
   intersections.clear()
+  localStorage.clear()
   vi.unstubAllGlobals()
+})
+
+function PageWithPreferences({ article = true }: { article?: boolean }) {
+  return <StoragePreferencesProvider>
+    <Page article={article} />
+    <StorageNotice />
+    <StorageSettingsButton />
+  </StoragePreferencesProvider>
+}
+
+it('restores a paused dock without loading audio, applies speed and progress on play, and clears the episode on stop', () => {
+  localStorage.setItem(CONSENT_KEY, JSON.stringify({ preferences: true, analytics: false }))
+  const before = render(<PageWithPreferences />)
+  const audio = before.container.querySelector('audio')!
+  const media = mockMedia(audio)
+  showCard(first.title, true)
+  fireEvent.change(within(screen.getByRole('region', { name: first.title })).getByRole('combobox'), { target: { value: '1.75' } })
+  fireEvent.click(screen.getByRole('button', { name: `Воспроизвести — ${first.title}` }))
+  expect(audio.playbackRate).toBe(1.75)
+  media.duration = 90
+  media.readyState = 4
+  fireEvent.loadedMetadata(audio)
+  audio.currentTime = 38
+  fireEvent.click(screen.getByRole('button', { name: `Пауза — ${first.title}` }))
+  expect(readAudioProgress()).toMatchObject({ time: 38, rate: 1.75 })
+  audio.currentTime = 42
+  fireEvent(window, new Event('pagehide'))
+  before.unmount()
+
+  const after = render(<PageWithPreferences />)
+  const resumedAudio = after.container.querySelector('audio')!
+  const resumedMedia = mockMedia(resumedAudio)
+  const dock = () => screen.getByRole('region', { name: 'Нижний аудиоплеер' })
+  showCard(first.title, true)
+  expect(within(dock()).getByRole('slider')).toHaveValue('42')
+  expect(within(dock()).getByRole('combobox')).toHaveValue('1.75')
+  expect(resumedAudio).not.toHaveAttribute('src')
+  expect(resumedAudio.play).not.toHaveBeenCalled()
+  fireEvent.click(within(dock()).getByRole('button', { name: `Воспроизвести — ${first.title}` }))
+  resumedMedia.duration = 90
+  resumedMedia.readyState = 4
+  fireEvent.loadedMetadata(resumedAudio)
+  expect(resumedAudio.currentTime).toBe(42)
+  expect(resumedAudio.playbackRate).toBe(1.75)
+  showCard(first.title, false)
+  fireEvent.click(within(dock()).getByRole('button', { name: 'Остановить выпуск и сбросить прогресс' }))
+  expect(resumedAudio.paused).toBe(true)
+  expect(resumedAudio).not.toHaveAttribute('src')
+  fireEvent(window, new Event('pagehide'))
+  expect(readAudioProgress()).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Нижний аудиоплеер' })).toBeNull()
+})
+
+it('keeps playing without consent and removes progress when consent is withdrawn', () => {
+  const view = render(<PageWithPreferences />)
+  const audio = view.container.querySelector('audio')!
+  const media = mockMedia(audio)
+  showCard(first.title, true)
+  fireEvent.click(screen.getByRole('button', { name: 'Только необходимое' }))
+  fireEvent.click(screen.getByRole('button', { name: `Воспроизвести — ${first.title}` }))
+  media.duration = 90
+  media.readyState = 4
+  fireEvent.loadedMetadata(audio)
+  audio.currentTime = 24
+  fireEvent(window, new Event('pagehide'))
+  expect(readAudioProgress()).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Настройки хранения' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Запоминать тему, скорость и место остановки выпуска' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить выбор' }))
+  expect(readAudioProgress()).toMatchObject({ time: 24 })
+  fireEvent.click(screen.getByRole('button', { name: 'Настройки хранения' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Только необходимое' }))
+  fireEvent(window, new Event('pagehide'))
+  expect(readAudioProgress()).toBeNull()
+  expect(audio.paused).toBe(false)
 })
 
 it('retains the same media and position through scroll, pause, seek and route content changes', () => {

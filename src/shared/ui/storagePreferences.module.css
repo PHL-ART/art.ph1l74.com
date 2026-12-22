@@ -1,0 +1,72 @@
+.notice {
+  position: fixed;
+  z-index: 45;
+  top: calc(76px + env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  width: min(390px, calc(100% - 24px));
+  max-height: calc(100dvh - 92px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--color-hairline);
+  background: var(--color-bg-header);
+  box-shadow: 0 8px 28px #0003;
+  color: var(--color-text);
+  font: 0.875rem/1.45 var(--font-nav), sans-serif;
+}
+
+.heading, .actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.heading h2 {
+  font: 700 1.0625rem/1.2 var(--font-display), sans-serif;
+}
+
+.notice p, .option, .actions {
+  margin-top: 12px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+
+.option input {
+  accent-color: var(--color-accent);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.actions {
+  flex-wrap: wrap;
+}
+
+.actions button, .close {
+  min-height: 44px;
+  padding-inline: 8px;
+  border: 1px solid var(--color-hairline-soft);
+  font-weight: 600;
+}
+
+.close {
+  min-width: 44px;
+}
+
+.settings {
+  min-height: 44px;
+  color: var(--color-text-muted);
+  font: 0.75rem var(--font-nav), sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.notice :is(button, input):focus-visible, .settings:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}

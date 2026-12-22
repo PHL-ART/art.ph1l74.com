@@ -1,24 +1,12 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useStoragePreferences } from './StoragePreferences'
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark')
-
-  useEffect(() => {
-    const stored = document.documentElement.getAttribute('data-theme')
-    if (stored === 'light' || stored === 'dark') setTheme(stored)
-  }, [])
-
-  function toggle() {
-    const next = theme === 'dark' ? 'light' : 'dark'
-    setTheme(next)
-    localStorage.setItem('theme', next)
-    document.documentElement.setAttribute('data-theme', next)
-  }
+  const { theme, setTheme } = useStoragePreferences()
 
   return (
     <button
-      onClick={toggle}
+      onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
       aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
       className="w-11 h-11 flex items-center justify-center text-caption hover:text-text transition-colors"
     >

@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { Manrope, Montserrat, Lora } from 'next/font/google'
 import '@/styles/globals.css'
-import { Analytics } from '@/shared/ui/Analytics'
+import { StoragePreferencesProvider } from '@/shared/ui/StoragePreferences'
+import { restoreThemeScript } from '@/shared/lib/browserStorage'
 import { getPublicUrl, SITE_DESCRIPTION, SITE_NAME } from '@/shared/lib/publicMetadata'
 
 const manrope = Manrope({
@@ -37,15 +38,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){var t=localStorage.getItem('theme')||'dark';document.documentElement.setAttribute('data-theme',t)})()`,
+            __html: restoreThemeScript,
           }}
         />
       </head>
       <body
         className={`${manrope.variable} ${montserrat.variable} ${lora.variable}`}
       >
-        {children}
-        <Analytics />
+        <StoragePreferencesProvider>{children}</StoragePreferencesProvider>
       </body>
     </html>
   )
